@@ -1,39 +1,213 @@
 package ua.clearframe.local;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
+// Only small metadata samples and a fixed copy buffer are kept in memory.
 final class Clean {
-  final byte[] a;
-  final ByteArrayOutputStream out = new ByteArrayOutputStream();
-  String ext, mime;
+  final RandomAccessFile in, out;
   final Report r;
+  final long length;
+  final byte[] buffer = new byte[131072];
+  String ext, mime;
 
-  Clean(byte[] bytes, Report report) throws IOException {
+  Clean(File source, File target, Report report) throws IOException {
     r = report;
-    a = bytes;
-    if (a.length < 12) throw new IOException();
-    if (u(0) == 255 && u(1) == 216) {
-      ext = "jpg";
-      mime = "image/jpeg";
-      jpeg();
-    } else if (Arrays.equals(Arrays.copyOf(a, 8), new byte[] {-119, 80, 78, 71, 13, 10, 26, 10})) {
-      ext = "png";
-      mime = "image/png";
-      png();
-    } else if (tag(0).equals("RIFF") && tag(8).equals("WEBP")) {
-      ext = "webp";
-      mime = "image/webp";
-      webp();
-    } else throw new IOException();
+    try (RandomAccessFile src = new RandomAccessFile(source, "r");
+        RandomAccessFile dst = target == null ? null : new RandomAccessFile(target, "rw")) {
+      in = src;
+      out = dst;
+      length = in.length();
+      check(length >= 12);
+      if (out != null) out.setLength(0);
+      if (in.readUnsignedShort() == 0xffd8) {
+        ext = "jpg";
+        jpeg();
+      } else if (id(0).equals("RIFF") && id(8).equals("WEBP")) {
+        ext = "webp";
+        chunks(false);
+      } else {
+        in.seek(0);
+        check(in.readLong() == 0x89504e470d0a1a0aL);
+        ext = "png";
+        chunks(true);
+      }
+      mime = "image/" + (ext.equals("jpg") ? "jpeg" : ext);
+    }
   }
+
+  void check(boolean v) throws IOException {
+    if (!v) throw new IOException("Invalid image");
+  }
+
+  String id(long p) throws IOException {
+    in.seek(p);
+    byte[] b = new byte[4];
+    in.readFully(b);
+    return new String(b, StandardCharsets.ISO_8859_1);
+  }
+
+  void copy(long p, long end) throws IOException {
+    if (out == null) return;
+    in.seek(p);
+    while (p < end) {
+      int n = (int) Math.min(buffer.length, end - p);
+      in.readFully(buffer, 0, n);
+      out.write(buffer, 0, n);
+      p += n;
+    }
+  }
+
+  byte[] sample(long p, long n) throws IOException {
+    byte[] b = new byte[(int) Math.min(1048576, n)];
+    in.seek(p);
+    in.readFully(b);
+    return b;
+  }
+
+  boolean remove(int k, String tag, long p, long n) throws IOException {
+    byte[] b = sample(p, n);
+    return r.block(k, tag, b, 0, b.length);
+  }
+
+  void chunks(boolean png) throws IOException {
+    long p = png ? 8 : 12;
+    boolean pixels = false;
+    if (!png) {
+      in.seek(4);
+      check(Integer.toUnsignedLong(Integer.reverseBytes(in.readInt())) + 8 == length);
+    }
+    copy(0, p);
+    while (p < length) {
+      check(length - p >= 8);
+      in.seek(p);
+      int word = in.readInt();
+      long n = Integer.toUnsignedLong(png ? word : Integer.reverseBytes(in.readInt()));
+      String t = id(p + (png ? 4 : 0));
+      long end = p + 8 + n + (png ? 4 : (n & 1));
+      check(end <= length);
+      if (png) {
+        check(p != 8 || t.equals("IHDR"));
+        if (t.equals("IDAT")) pixels = true;
+        if (Character.isUpperCase(t.charAt(0))
+            || " tRNS cHRM gAMA iCCP sBIT sRGB bKGD pHYs acTL fcTL fdAT cICP mDCV cLLI "
+                .contains(" " + t + " ")) copy(p, end);
+        else {
+          int k =
+              t.equals("eXIf")
+                  ? 1
+                  : t.equals("iTXt") && n >= 17 && id(p + 8).equals("XML:")
+                      ? 2
+                      : t.equals("caBX") ? 4 : 8;
+          if (!remove(k, k == 2 ? "XMP" : k == 4 ? "C2PA" : t, p + 8, n)) copy(p, end);
+        }
+        if (t.equals("IEND")) {
+          check(pixels && n == 0);
+          if (end < length && !remove(16, "PNG · extra", end, length - end)) copy(end, length);
+          return;
+        }
+      } else {
+        if (t.equals("VP8 ") || t.equals("VP8L") || t.equals("ANMF")) pixels = true;
+        if (t.equals("VP8X")) {
+          check(n >= 10);
+          copy(p, p + 8);
+          in.seek(p + 8);
+          if (out != null)
+            out.write(in.readUnsignedByte() & ~((r.selected(1) ? 8 : 0) | (r.selected(2) ? 4 : 0)));
+          copy(p + 9, end);
+        } else if (Arrays.asList("VP8 ", "VP8L", "ICCP", "ALPH", "ANIM", "ANMF").contains(t))
+          copy(p, end);
+        else if (!remove(
+            t.equals("EXIF") ? 1 : t.equals("XMP ") ? 2 : t.equals("C2PA") ? 4 : 8,
+            t.trim(),
+            p + 8,
+            n)) copy(p, end);
+      }
+      p = end;
+    }
+    check(!png && pixels);
+    if (out != null) {
+      out.seek(4);
+      out.writeInt(Integer.reverseBytes((int) (out.length() - 8)));
+    }
+  }
+
+  long scan(long p) throws IOException {
+    boolean ff = false;
+    while (p < length) {
+      in.seek(p);
+      int n = in.read(buffer);
+      check(n > 0);
+      for (int j = 0; j < n; j++) {
+        int v = buffer[j] & 255;
+        if (ff && v != 0 && !(v >= 208 && v <= 215)) return p + j - 1;
+        ff = v == 255;
+      }
+      p += n;
+    }
+    throw new EOFException();
+  }
+
+  void jpeg() throws IOException {
+    copy(0, 2);
+    long p = 2;
+    boolean data = false;
+    while (p < length) {
+      long start = p;
+      in.seek(p);
+      check(in.readUnsignedByte() == 255);
+      int m;
+      do {
+        m = in.readUnsignedByte();
+      } while (m == 255);
+      p = in.getFilePointer();
+      if (m == 217 && data) {
+        copy(start, p);
+        if (p < length) {
+          if (length - p > 1048576) throw new IOException("Motion");
+          String tail = new String(sample(p, length - p), StandardCharsets.ISO_8859_1);
+          if (tail.contains("ftyp") || tail.contains("\u00ff\u00d8"))
+            throw new IOException("Motion");
+          if (!remove(16, "JPEG · extra", p, length - p)) copy(p, length);
+        }
+        return;
+      }
+      int n = in.readUnsignedShort();
+      check(n >= 2 && p + n <= length);
+      String tag = n >= 6 ? id(p + 2) : "";
+      if (m == 226 && tag.startsWith("MPF")) throw new IOException("MPF");
+      if ((m == 254 || m >= 224 && m <= 239)
+          && !(m == 224 && n == 16 && tag.equals("JFIF")
+              || m == 226 && tag.equals("ICC_")
+              || m == 238 && tag.equals("Adob"))) {
+        boolean ex = m == 225 && n >= 16 && tag.equals("Exif");
+        int k = ex ? 1 : m == 225 ? 2 : m == 235 ? 4 : 8;
+        if (!remove(
+            k,
+            ex ? "EXIF" : k == 2 ? "XMP" : k == 4 ? "JUMBF" : m == 254 ? "COM" : "APP" + (m - 224),
+            p + 2,
+            n - 2)) copy(start, p + n);
+        else if (ex && out != null) {
+          a = sample(p + 8, n - 8);
+          orientation(0, a.length);
+        }
+      } else copy(start, p + n);
+      p += n;
+      if (m == 218) {
+        data = true;
+        long next = scan(p);
+        copy(p, next);
+        p = next;
+      }
+    }
+    throw new EOFException();
+  }
+
+  byte[] a;
 
   int u(int i) {
     return a[i] & 255;
-  }
-
-  String tag(int i) {
-    return new String(a, i, 4, java.nio.charset.StandardCharsets.ISO_8859_1);
   }
 
   int num(int i, boolean le) {
@@ -42,80 +216,11 @@ final class Clean {
     return n;
   }
 
-  void copy(int i, int n) {
-    out.write(a, i, n);
-  }
-
-  void png() throws IOException {
-    copy(0, 8);
-    boolean data = false;
-    for (int p = 8; p <= a.length - 12; ) {
-      int n = num(p, false);
-      if (n < 0 || n > a.length - p - 12) throw new IOException();
-      String t = tag(p + 4);
-      if (p == 8 && !t.equals("IHDR")) throw new IOException();
-      if (t.equals("IDAT")) data = true;
-      if (Character.isUpperCase(t.charAt(0))
-          || " tRNS cHRM gAMA iCCP sBIT sRGB bKGD pHYs acTL fcTL fdAT cICP mDCV cLLI "
-              .contains(" " + t + " ")) copy(p, n + 12);
-      else {
-        boolean x = t.equals("iTXt") && n >= 17 && tag(p + 8).equals("XML:");
-        int group = t.equals("eXIf") ? 1 : x ? 2 : t.equals("caBX") ? 4 : 8;
-        if (!r.block(group, x ? "XMP" : group == 4 ? "C2PA" : t, a, p + 8, n)) copy(p, n + 12);
-      }
-      p += n + 12;
-      if (t.equals("IEND") && data) {
-        if (p < a.length && !r.block(16, "PNG · extra", a, p, a.length - p)) copy(p, a.length - p);
-        return;
-      }
-    }
-    throw new IOException();
-  }
-
-  void webp() throws IOException {
-    copy(0, 12);
-    boolean data = false;
-    int end = num(4, true) + 8;
-    if (end < 12 || end > a.length) throw new IOException();
-    for (int p = 12; p < end; ) {
-      if (end - p < 8) throw new IOException();
-      int n = num(p + 4, true);
-      if (n < 0 || n > end - p - 8) throw new IOException();
-      int len = 8 + n + (n & 1);
-      if (len > end - p) throw new IOException();
-      String t = tag(p);
-      if (t.equals("VP8 ") || t.equals("VP8L") || t.equals("ANMF")) data = true;
-      if (" VP8X VP8  VP8L ICCP ALPH ANIM ANMF ".contains(" " + t + " ")) {
-        if (t.equals("VP8X")) {
-          if (n < 10) throw new IOException();
-          out.write(a, p, 8);
-          out.write(u(p + 8) & ~((r.selected(1) ? 8 : 0) | (r.selected(2) ? 4 : 0)));
-          copy(p + 9, len - 9);
-          p += len;
-          continue;
-        }
-        copy(p, len);
-      } else {
-        int group = t.equals("EXIF") ? 1 : t.equals("XMP ") ? 2 : t.equals("C2PA") ? 4 : 8;
-        if (!r.block(group, t.trim(), a, p + 8, n)) copy(p, len);
-      }
-      p += len;
-    }
-    if (!data) throw new IOException();
-  }
-
-  byte[] result() {
-    byte[] b = out.toByteArray();
-    if (ext.equals("webp"))
-      for (int i = 0; i < 4; i++) b[4 + i] = (byte) ((b.length - 8) >>> (8 * i));
-    return b;
-  }
-
   int word(int p, boolean le) {
     return le ? u(p) + 256 * u(p + 1) : 256 * u(p) + u(p + 1);
   }
 
-  void orientation(int start, int end) {
+  void orientation(int start, int end) throws IOException {
     if (end - start < 8) return;
     boolean le = u(start) == 73;
     if (word(start + 2, le) != 42) return;
@@ -135,80 +240,5 @@ final class Clean {
         }
         return;
       }
-  }
-
-  void jpeg() throws IOException {
-    copy(0, 2);
-    int p = 2;
-    boolean data = false;
-    while (p < a.length) {
-      int s = p;
-      if (u(p++) != 255) throw new IOException();
-      while (p < a.length && u(p) == 255) p++;
-      if (p == a.length) throw new IOException();
-      int m = u(p++);
-      if (m == 217 && data) {
-        copy(s, p - s);
-        if (p < a.length) {
-          String tail =
-              new String(
-                  a,
-                  p,
-                  Math.min(a.length - p, 1048576),
-                  java.nio.charset.StandardCharsets.ISO_8859_1);
-          if (tail.contains("ftyp") || tail.contains("\u00ff\u00d8") || a.length - p > 1048576)
-            throw new IOException("Motion / Multi Picture JPEG");
-          if (!r.block(16, "JPEG · extra", a, p, a.length - p)) copy(p, a.length - p);
-        }
-        return;
-      }
-      if (p > a.length - 2) throw new IOException();
-      int n = word(p, false);
-      if (n < 2 || n > a.length - p) throw new IOException();
-      if (m == 254
-          || (m >= 224
-              && m <= 239
-              && !(m == 226 && n >= 16 && tag(p + 2).equals("ICC_"))
-              && !(m == 238 && n == 14 && tag(p + 2).equals("Adob")))) {
-        boolean ex = m == 225 && n >= 16 && tag(p + 2).equals("Exif");
-        boolean jfif = m == 224 && n == 16 && tag(p + 2).equals("JFIF");
-        int group = ex ? 1 : m == 225 ? 2 : m == 235 ? 4 : 8;
-        if (m == 226 && n >= 6 && tag(p + 2).startsWith("MPF"))
-          throw new IOException("MPF / Ultra HDR");
-        if (ex && n == 34 && tag(p + 8).equals("MM\u0000*") && word(p + 18, false) == 274)
-          r.tags.add("Orientation");
-        if (jfif
-            || !r.block(
-                group,
-                ex
-                    ? "EXIF"
-                    : group == 2
-                        ? "XMP"
-                        : group == 4 ? "JUMBF" : m == 254 ? "COM" : "APP" + (m - 224),
-                a,
-                p + 2,
-                n - 2)) copy(s, p + n - s);
-        else if (ex) orientation(p + 8, p + n);
-      } else copy(s, p + n - s);
-      p += n;
-      if (m == 218) {
-        data = true;
-        int begin = p;
-        while (p < a.length - 1) {
-          if (u(p) != 255) {
-            p++;
-            continue;
-          }
-          int k = u(p + 1);
-          if (k == 0 || k >= 208 && k <= 215) {
-            p += 2;
-            continue;
-          }
-          break;
-        }
-        copy(begin, p - begin);
-      }
-    }
-    throw new IOException();
   }
 }

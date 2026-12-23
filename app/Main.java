@@ -21,7 +21,15 @@ public class Main extends Activity {
   LinearLayout root, reports;
   ScrollView scroll;
   TextView status;
-  Button pick, clean, share;
+  Button pick, clean, share, erase, checkUpdate;
+  Switch alerts;
+  TextView formats;
+  ArrayList<String> titles = new ArrayList<>(),
+      before = new ArrayList<>(),
+      after = new ArrayList<>(),
+      paths = new ArrayList<>();
+  boolean completed, checking;
+  String downloadVersion;
   Switch auto;
   CheckBox[] checks = new CheckBox[4];
   ArrayList<Uri> items = new ArrayList<>(), saved = new ArrayList<>();
@@ -158,7 +166,7 @@ public class Main extends Activity {
     top.setBackground(hero);
     line(top, t("●   НА ПРИСТРОЇ", "●   ON DEVICE"), 12, 0xffa7f2ce).setLetterSpacing(.09f);
     status = line(top, t("Очищення метаданих", "Clean metadata"), 23, Color.WHITE);
-    line(top, "JPEG  ·  PNG  ·  WebP  ·  HEIC  ·  PDF  ·  MP4", 13, 0xffd6ede8);
+    formats = line(top, "JPEG  ·  PNG  ·  WebP  ·  HEIC  ·  PDF  ·  MP4", 13, 0xffd6ede8);
     pick = button(top, t("＋   Вибрати файли", "＋   Choose files"), true);
     pick.setBackground(rounded(0xffabf6d2));
     pick.setTextColor(0xff103c40);
@@ -188,6 +196,29 @@ public class Main extends Activity {
     share = button(top, t("Поділитися копіями", "Share copies"), false);
     share.setVisibility(8);
     share.setOnClickListener(v -> send());
+    top.removeView(pick);
+    top.addView(pick);
+    erase = button(top, t("Очистити історію", "Clear history"), false);
+    erase.setVisibility(8);
+    erase.setOnClickListener(
+        v -> {
+          if (!busy) {
+            items.clear();
+            saved.clear();
+            resetReports();
+            shareMime = null;
+            completed = false;
+            status.setText(t("Очищення метаданих", "Clean metadata"));
+            formats.setVisibility(0);
+            for (View x : new View[] {erase, share, clean}) x.setVisibility(8);
+            pick.setText(t("＋   Вибрати файли", "＋   Choose files"));
+            pick.setBackground(rounded(0xffabf6d2));
+            pick.setTextColor(0xff103c40);
+            pick.setMinHeight(d(52));
+            scroll.scrollTo(0, 0);
+            toast(t("Історію очищено. Файли збережено.", "History cleared. Files kept."));
+          }
+        });
     reports = new LinearLayout(this);
     reports.setOrientation(1);
     clean.setBackground(rounded(Color.WHITE));
@@ -195,7 +226,7 @@ public class Main extends Activity {
     share.setBackground(rounded(0xffabf6d2));
     share.setTextColor(0xff103c40);
     root.addView(reports, -1, -2);
-    reports.setPadding(d(12), 0, d(12), 0);
+    reports.setVisibility(8);
     LinearLayout opts = panel();
     line(opts, t("Режим очищення", "Cleaning mode"), 18, ink);
     LinearLayout bar = new LinearLayout(this);
@@ -288,11 +319,38 @@ public class Main extends Activity {
           prefs.edit().putBoolean("night", b).apply();
           recreate();
         });
-    TextView foot = line(root, t("Оновлення на GitHub  ↗", "Updates on GitHub  ↗"), 14, accent);
-    foot.setGravity(17);
-    foot.setMinHeight(d(52));
-    foot.setOnClickListener(
-        v -> open("https://github.com/famous37/clearframe-android/releases/latest"));
+    LinearLayout updates = panel();
+    LinearLayout updateRow = new LinearLayout(this);
+    updateRow.setGravity(16);
+    updates.addView(updateRow, -1, -2);
+    TextView heading = line(updateRow, t("Оновлення", "Updates"), 18, ink);
+    heading.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+    line(updateRow, Version.CURRENT, 14, soft);
+    alerts =
+        toggle(
+            updates,
+            t("Сповіщати про нові версії", "Notify me about updates"),
+            prefs.getBoolean("updates", false));
+    alerts.setOnCheckedChangeListener(
+        (v, on) -> {
+          if (on
+              && Build.VERSION.SDK_INT >= 33
+              && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0) {
+            requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 51);
+            return;
+          }
+          setAlerts(on);
+        });
+    line(
+        updates,
+        t(
+            "Перевірка на GitHub раз на добу. Файли залишаються на пристрої.",
+            "Daily GitHub check. Your files stay on this device."),
+        13,
+        soft);
+    checkUpdate = button(updates, t("Перевірити оновлення", "Check for updates"), false);
+    checkUpdate.setBackground(rounded(bg));
+    checkUpdate.setOnClickListener(v -> checkNow());
     if (state == null
         && (Intent.ACTION_SEND.equals(getIntent().getAction())
             || Intent.ACTION_SEND_MULTIPLE.equals(getIntent().getAction())))
@@ -301,9 +359,220 @@ public class Main extends Activity {
       ArrayList<Uri> old = state.getParcelableArrayList("items");
       if (old != null && !old.isEmpty()) {
         items = old;
-        process(false, false);
+        if (state.getBoolean("ready")) {
+          saved = state.getParcelableArrayList("saved");
+          shareMime = state.getString("mime");
+          titles = state.getStringArrayList("titles");
+          before = state.getStringArrayList("before");
+          after = state.getStringArrayList("after");
+          paths = state.getStringArrayList("paths");
+          finishList(state.getBoolean("completed"));
+        } else process(false, false);
       }
     }
+  }
+
+  void setAlerts(boolean enabled) {
+    try {
+      if (enabled && !getSystemService(NotificationManager.class).areNotificationsEnabled()) {
+        alerts.setChecked(false);
+        startActivity(
+            new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        return;
+      }
+      Updates.schedule(this, enabled);
+    } catch (Exception ex) {
+      if (enabled) alerts.setChecked(false);
+      toast(t("Не вдалося змінити розклад.", "Could not change schedule."));
+    }
+  }
+
+  @Override
+  public void onRequestPermissionsResult(int code, String[] names, int[] grants) {
+    super.onRequestPermissionsResult(code, names, grants);
+    if (code == 51) {
+      if (grants.length > 0 && grants[0] == 0) setAlerts(true);
+      else {
+        alerts.setChecked(false);
+        toast(t("Сповіщення вимкнено", "Notifications off"));
+      }
+    }
+  }
+
+  void checkNow() {
+    if (checking) return;
+    if (downloadVersion != null) {
+      open(Version.apk(downloadVersion));
+      return;
+    }
+    checking = true;
+    checkUpdate.setText(t("Перевіряю…", "Checking…"));
+    new Thread(
+            () -> {
+              String v = null;
+              try {
+                v = Updates.check();
+              } catch (Exception ignored) {
+              }
+              final String version = v;
+              runOnUiThread(
+                  () -> {
+                    if (isDestroyed()) return;
+                    checking = false;
+                    checkUpdate.setText(t("Перевірити оновлення", "Check for updates"));
+                    boolean newer = Version.newer(version);
+                    if (newer) {
+                      downloadVersion = version;
+                      checkUpdate.setText(t("Завантажити APK ", "Download APK ") + version);
+                    }
+                    new AlertDialog.Builder(
+                            this,
+                            dark
+                                ? android.R.style.Theme_Material_Dialog_Alert
+                                : android.R.style.Theme_Material_Light_Dialog_Alert)
+                        .setTitle(
+                            version == null
+                                ? t("Не вдалося перевірити", "Check failed")
+                                : newer
+                                    ? t("Доступна версія ", "Version available · ") + version
+                                    : t("Установлено останню версію", "You’re up to date"))
+                        .setMessage(
+                            version == null
+                                ? t(
+                                    "Перевірте з’єднання або відкрийте GitHub.",
+                                    "Check your connection or visit GitHub.")
+                                : t(
+                                    "APK завантажиться з GitHub. Встановлення підтверджуєте ви.",
+                                    "Download the APK from GitHub. You confirm installation."))
+                        .setPositiveButton(
+                            version == null ? "GitHub" : t("Завантажити APK", "Download APK"),
+                            (d, w) ->
+                                open(
+                                    version == null
+                                        ? Version.ROOT + "latest"
+                                        : Version.apk(version)))
+                        .setNegativeButton(t("Закрити", "Close"), null)
+                        .show();
+                  });
+            })
+        .start();
+  }
+
+  String local(String s) {
+    if (!uk) return s;
+    return s.replace("AI ·", "ШІ ·")
+        .replace("Orientation", "Орієнтація")
+        .replace("DateTimeOriginal", "Дата знімка")
+        .replace("Software", "Програма")
+        .replace("Make", "Виробник")
+        .replace("Model", "Модель")
+        .replace("MP4 · date", "MP4 · дата");
+  }
+
+  void resetReports() {
+    reports.removeAllViews();
+    reports.setVisibility(8);
+    titles.clear();
+    before.clear();
+    after.clear();
+    paths.clear();
+    erase.setVisibility(8);
+  }
+
+  void report(int i) {
+    LinearLayout cardView = new LinearLayout(this);
+    cardView.setOrientation(1);
+    cardView.setBackground(rounded(card));
+    cardView.setPadding(d(16), d(10), d(16), d(12));
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+    lp.topMargin = d(12);
+    reports.addView(cardView, lp);
+    String path = paths.get(i), a = after.get(i), b = before.get(i);
+    boolean failed = path.equals("!");
+    TextView name = line(cardView, titles.get(i), 15, ink);
+    name.setTypeface(Typeface.DEFAULT_BOLD);
+    name.setSingleLine();
+    name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+    String none = t("Відомих метаданих не знайдено", "No recognized metadata");
+    if (failed) {
+      line(
+          cardView,
+          t(
+                  "Пропущено. Перевірте формат, доступ і вільне місце.",
+                  "Skipped. Check format, access and storage.")
+              + b,
+          14,
+          soft);
+      return;
+    }
+    if (!path.isEmpty()) {
+      line(
+          cardView,
+          a.equals("—")
+              ? t("✓  Метадані видалено", "✓  Metadata removed")
+              : t("Залишилося • ", "Remaining • ") + local(a),
+          15,
+          accent);
+      line(cardView, path, 13, soft);
+    } else line(cardView, b.equals("—") ? none : local(b), 14, soft);
+    if (!path.isEmpty() || titles.get(i).length() > 28) {
+      TextView more = line(cardView, t("Докладніше  ⌄", "Details  ⌄"), 14, accent);
+      more.setMinHeight(d(42));
+      more.setGravity(16);
+      TextView body =
+          line(
+              cardView,
+              titles.get(i)
+                  + (path.isEmpty()
+                      ? ""
+                      : "\n"
+                          + t("До очищення  ·  ", "Before  ·  ")
+                          + (b.equals("—") ? none : local(b))),
+              14,
+              soft);
+      body.setTextIsSelectable(true);
+      body.setVisibility(8);
+      more.setOnClickListener(
+          v -> {
+            boolean show = body.getVisibility() != 0;
+            body.setVisibility(show ? 0 : 8);
+            more.setText(show ? t("Згорнути  ⌃", "Hide  ⌃") : t("Докладніше  ⌄", "Details  ⌄"));
+          });
+    }
+  }
+
+  void finishList(boolean save) {
+    completed = save;
+    busy = false;
+    formats.setVisibility(8);
+    reports.removeAllViews();
+    reports.setVisibility(0);
+    erase.setVisibility(0);
+    pick.setEnabled(true);
+    pick.setVisibility(0);
+    pick.setText(t("＋  Інші файли", "＋  Choose again"));
+    for (Button b : new Button[] {pick, erase}) {
+      b.setMinHeight(d(44));
+      b.setTextSize(15);
+      b.setTextColor(0xffe3fff4);
+      b.setBackground(rounded(b == pick ? 0x22ffffff : 0x00000000));
+      ((LinearLayout.LayoutParams) b.getLayoutParams()).topMargin = d(3);
+    }
+    for (CheckBox c : checks) c.setEnabled(true);
+    status.setText(
+        save
+            ? t("Збережено ", "Saved ") + saved.size() + " / " + items.size()
+            : t("Вибрано файлів · ", "Files selected · ") + items.size());
+    boolean valid = paths.stream().anyMatch(x -> !x.equals("!"));
+    clean.setVisibility(!save && valid ? 0 : 8);
+    clean.setEnabled(mask() != 0);
+    share.setVisibility(saved.isEmpty() ? 8 : 0);
+    share.setText(
+        saved.size() == 1
+            ? t("Поділитися копією", "Share copy")
+            : t("Поділитися копіями", "Share copies"));
+    for (int i = 0; i < titles.size(); i++) report(i);
   }
 
   TextView chip(LinearLayout row, String label, int width) {
@@ -334,31 +603,26 @@ public class Main extends Activity {
             dark
                 ? android.R.style.Theme_Material_Dialog_Alert
                 : android.R.style.Theme_Material_Light_Dialog_Alert)
-        .setTitle("ClearFrame  1.2.0")
+        .setTitle("ClearFrame  1.3.0")
         .setMessage(
             t(
-                "Розробник — д-р Василь Шлемко\n"
-                    + "Хірург-ортопед і травматолог\n\n"
-                    + "Перед публікацією перевірте, що файл повідомляє про його автора, місце"
-                    + " зйомки й редактор. ClearFrame очищає копії на пристрої. Ориґінали"
-                    + " залишаються без змін.\n\n"
-                    + "Виберіть файли й режим. Поглиблений режим прибирає доступні EXIF, GPS, XMP,"
-                    + " C2PA та інші службові записи. У вибірковому позначте потрібні групи."
-                    + " Порівняйте звіти й поділіться копіями.\n\n"
-                    + "JPEG, PNG і WebP до 32 МБ. Motion Photo, MPF, підписані й зашифровані PDF"
-                    + " пропускаються. Видимі написи й водяні знаки можуть залишитися. C2PA саме по"
-                    + " собі не доводить використання ШІ.",
-                "Developer — Dr. Vasyl Shlemko, MD, MMed\n"
-                    + "Orthopaedic & Trauma Surgeon\n\n"
-                    + "Check what a file reveals about its author, location and editing tools"
-                    + " before sharing. ClearFrame cleans copies on your device and keeps originals"
-                    + " intact.\n\n"
-                    + "Choose files and a mode. Deep removes supported EXIF, GPS, XMP, C2PA and"
-                    + " other metadata. Custom lets you select groups. Compare the reports and"
-                    + " share your copies.\n\n"
-                    + "JPEG, PNG and WebP up to 32 MB. Motion Photos, MPF, signed and encrypted"
-                    + " PDFs are skipped. Visible text and watermarks may remain. C2PA alone does"
-                    + " not indicate AI generation."))
+                "Розробник — Василь Шлемко\n\n"
+                    + "ClearFrame створює очищені копії світлин, відео й PDF на вашому пристрої."
+                    + " Виберіть поглиблене очищення або позначте окремі групи даних. Перегляньте"
+                    + " результат і поділіться копією.\n\n"
+                    + "Очищення історії прибирає звіти з екрана. Збережені файли залишаються. Для"
+                    + " великих зображень потрібне вільне місце. MPF, Motion Photo, підписані та"
+                    + " зашифровані PDF пропускаються.\n\n"
+                    + "Перевірка оновлень звертається до GitHub. Жоден обраний файл не"
+                    + " надсилається.",
+                "Developer — Vasyl Shlemko\n\n"
+                    + "ClearFrame creates clean copies of photos, videos and PDFs on your device."
+                    + " Choose Deep or select metadata groups. Review the results and share your"
+                    + " copy.\n\n"
+                    + "Clearing history removes reports and keeps saved files. Large images need"
+                    + " enough free space. MPF, Motion Photos, signed and encrypted PDFs are"
+                    + " skipped.\n\n"
+                    + "Update checks contact GitHub. Your selected files stay on your device."))
         .setPositiveButton(t("Закрити", "Close"), null)
         .setNeutralButton(
             t("Вебверсія", "Web app"),
@@ -384,7 +648,20 @@ public class Main extends Activity {
 
   public void onSaveInstanceState(Bundle b) {
     super.onSaveInstanceState(b);
+    if (items.size() > 100) return;
     b.putParcelableArrayList("items", items);
+    if (!busy
+        && titles.size() == items.size()
+        && before.toString().length() + after.toString().length() < 80000) {
+      b.putBoolean("ready", true);
+      b.putBoolean("completed", completed);
+      b.putParcelableArrayList("saved", saved);
+      b.putString("mime", shareMime);
+      b.putStringArrayList("titles", titles);
+      b.putStringArrayList("before", before);
+      b.putStringArrayList("after", after);
+      b.putStringArrayList("paths", paths);
+    }
   }
 
   void toast(String msg) {
@@ -431,7 +708,9 @@ public class Main extends Activity {
             "Make", "Model", "DateTimeOriginal", "Software", "Artist", "Copyright", "Orientation"
           }) {
         String val = ex.getAttribute(key);
-        if (val != null && !val.trim().isEmpty()) {
+        if (val != null
+            && !val.trim().isEmpty()
+            && !(key.equals("Orientation") && (val.equals("0") || val.equals("1")))) {
           val = val.substring(0, Math.min(val.length(), 96));
           b.append("\n").append(key).append("   ").append(val);
         }
@@ -455,7 +734,8 @@ public class Main extends Activity {
     clean.setVisibility(8);
     share.setVisibility(8);
     saved.clear();
-    reports.removeAllViews();
+    resetReports();
+    formats.setVisibility(8);
     for (CheckBox c : checks) c.setEnabled(false);
     new Thread(
             () -> {
@@ -470,7 +750,7 @@ public class Main extends Activity {
                                 + ix
                                 + " / "
                                 + items.size()));
-                String name = "#" + ix, msg;
+                String name = "#" + ix;
                 File f = null, tmp = null;
                 try {
                   if (!"content".equals(u.getScheme())) throw new IOException();
@@ -486,85 +766,40 @@ public class Main extends Activity {
                       OutputStream out = new FileOutputStream(f)) {
                     transfer(in, out);
                   }
-                  String meta = preview(f);
+                  String meta = f.length() <= 16000000 ? preview(f) : "";
                   Engine e = new Engine(f, tmp, flags);
+                  String folder = "";
+                  String post = "";
                   if (save) {
+                    post = e.after + (e.result.length() <= 16000000 ? preview(e.result) : "");
                     store(e);
-                    msg =
-                        t("До   ", "Before   ")
-                            + e.before
-                            + meta
-                            + "\n"
-                            + t("Після   ", "After   ")
-                            + e.after
-                            + preview(e.result);
-                  } else msg = e.before + meta;
+                    folder =
+                        (e.ext.equals("pdf")
+                                ? "Download"
+                                : e.ext.equals("mp4") ? "Movies" : "Pictures")
+                            + "/ClearFrame";
+                  }
+                  titles.add(name);
+                  before.add(e.before + meta);
+                  after.add(post);
+                  paths.add(folder);
                 } catch (Exception | LinkageError err) {
-                  msg =
-                      t(
-                          "Пропущено. Перевірте розмір, доступ або формат.",
-                          "Skipped. Check size, access or format.");
-                  if (err.getMessage() != null
-                      && err.getMessage().matches(".*(MPF|Motion|Size|PDF).*"))
-                    msg +=
-                        "  "
-                            + (err.getMessage().contains("PDF")
-                                ? "PDF"
-                                : err.getMessage().contains("Size") ? "32 MB" : "HDR / Motion");
+                  titles.add(name);
+                  before.add(
+                      err.getMessage() != null && err.getMessage().matches(".*(MPF|Motion).*")
+                          ? "  HDR / Motion"
+                          : "");
+                  after.add("");
+                  paths.add("!");
                 } finally {
                   if (f != null) f.delete();
                   if (tmp != null) tmp.delete();
                 }
-                final String title = name,
-                    details =
-                        uk
-                            ? msg.replace("AI ·", "ШІ ·")
-                                .replace("Orientation", "Орієнтація")
-                                .replace("DateTimeOriginal", "Дата знімка")
-                                .replace("Software", "Програма")
-                                .replace("Model", "Модель")
-                                .replace("Make", "Виробник")
-                                .replace("MP4 · date", "MP4 · дата")
-                            : msg;
-                runOnUiThread(
-                    () -> {
-                      line(reports, title, 16, ink).setTypeface(Typeface.DEFAULT_BOLD);
-                      line(reports, details, 14, soft).setTextIsSelectable(true);
-                    });
               }
               runOnUiThread(
                   () -> {
                     if (isDestroyed()) return;
-                    busy = false;
-                    pick.setEnabled(true);
-                    pick.setVisibility(0);
-                    pick.setText(t("＋  Інші файли", "＋  Choose again"));
-                    for (CheckBox c : checks) c.setEnabled(true);
-                    status.setText(
-                        save
-                            ? t("Збережено ", "Saved ") + saved.size() + " / " + items.size()
-                            : t("Вибрано файлів — ", "Files selected — ") + items.size());
-                    if (!save || saved.isEmpty()) {
-                      clean.setVisibility(0);
-                      clean.setEnabled(mask() != 0);
-                    }
-                    if (!saved.isEmpty()) {
-                      share.setVisibility(0);
-                      line(
-                          reports,
-                          t(
-                              "Папки ClearFrame у Pictures, Movies або Download.",
-                              "ClearFrame folders in Pictures, Movies or Download."),
-                          14,
-                          accent);
-                    }
-                    line(
-                        reports,
-                        t(
-                            "«—» означає, що відомих блоків не знайдено.",
-                            "A dash means no recognized blocks were found."),
-                        13,
-                        soft);
+                    finishList(save);
                     scroll.smoothScrollTo(0, 0);
                     if (quick && !saved.isEmpty() && !isFinishing()) send();
                   });

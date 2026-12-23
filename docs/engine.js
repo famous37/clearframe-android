@@ -103,3 +103,59 @@ async function inspect(a,mask){
  }else throw Error('Format');
  return {data,type,ext,tags:[...tags].join(' · ')||'—'}
 }
+
+// Large images are assembled from original Blob ranges without decoding pixels.
+async function processBlob(file,mask){
+ const size=file.size,read=async(p,n)=>new Uint8Array(await file.slice(p,p+n).arrayBuffer());
+ if(size<16000000)return inspect(await read(0,size),mask);
+ const h=await read(0,16),sig=new DataView(h.buffer),png=sig.getUint32(0)===0x89504e47&&sig.getUint32(4)===0x0d0a1a0a,webp=readText.decode(h.slice(8,12))==='WEBP'&&readText.decode(h.slice(0,4))==='RIFF',jpg=h[0]===255&&h[1]===216;
+ if(!png&&!webp&&!jpg){if(size>100000000&&readText.decode(h.slice(4,8))!=='ftyp')throw Error('size');return inspect(await read(0,size),mask)}
+ const tags=new Set(),pieces=[];
+ let ext=png?'png':webp?'webp':'jpg',type='image/'+(jpg?'jpeg':ext);
+ const take=(p,q)=>{if(mask)pieces.push(file.slice(p,q))};
+ function add(t){if(t!=='—')for(let v of t.split(' · '))tags.add(v)}
+ function note(label,a){tags.add(label);let s=readText.decode(a).replaceAll('\0','');for(let m of s.matchAll(/OpenAI|chatgpt|gpt-image|Midjourney|Stable Diffusion|Firefly|ComfyUI|DALL.E|trainedAlgorithmicMedia|C2PA|Gemini/ig))tags.add(m[0])}
+ if(png||webp){
+ let p=png?8:12,done=false,pixels=false;
+ if(webp)validate(sig.getUint32(4,true)+8===size);
+ take(0,png?8:4);if(webp&&mask)pieces.push(new Uint8Array(4),file.slice(8,12));
+ while(p<size){
+ const b=await read(p,12),n=new DataView(b.buffer).getUint32(png?0:4,webp),t=readText.decode(b.slice(png?4:0,png?8:4)),e=p+8+n+(png?4:n%2);
+ validate(e<=size&&(!png||p!==8||t==='IHDR'));
+ if(png?t==='IDAT':['VP8 ','VP8L','ANMF'].includes(t))pixels=true;
+ let keep=png?(/^[A-Z]/.test(t)||'tRNS cHRM gAMA iCCP sBIT sRGB bKGD pHYs acTL fcTL fdAT cICP mDCV cLLI'.split(' ').includes(t)):['VP8 ','VP8L','ICCP','ALPH','ANIM','ANMF'].includes(t);
+ if(webp&&t==='VP8X'){
+ validate(n>=10);take(p,p+8);if(mask)pieces.push(Uint8Array.of(b[8]&~((mask&1?8:0)|(mask&2?4:0))));take(p+9,e)
+ }else if(keep)take(p,e);
+ else{
+ let k=['EXIF','eXIf'].includes(t)?1:t==='XMP '||t==='iTXt'&&readText.decode(b.slice(8))==='XML:'?2:['caBX','C2PA'].includes(t)?4:8;
+ note(k===4?'C2PA':k===2?'XMP':t,await read(p+8,Math.min(n,1048576)));
+ if(!(mask&k))take(p,e)
+ }
+ p=e;if(png&&t==='IEND'){done=true;if(p<size){note('PNG +',await read(p,1048576));if(!(mask&16))take(p,size)}break}
+ }
+ validate(pixels&&(webp||done));
+ if(mask&&webp){let n=pieces.reduce((s,p)=>s+(p.size??p.length),0);new DataView(pieces[1].buffer).setUint32(0,n-8,true)}
+ }else{
+ let p=2,done=false,scan=false;take(0,2);
+ while(p<size){
+ let start=p,b=await read(p,4);validate(b[0]===255);while(b[1]===255)b=await read(++p,4);
+ let m=b[1];p+=2;
+ if(m===217&&scan){take(start,p);done=true;if(p<size){validate(size-p<=1048576);let tail=await read(p,size-p);validate(!readText.decode(tail).includes('ftyp')&&!tail.some((x,i)=>x===255&&tail[i+1]===216));note('JPEG +',tail);if(!(mask&16))take(p,size)}break}
+ let n=b[2]*256+b[3],e=p+n;validate(n>=2&&e<=size);
+ if(m===254||m>=224&&m<=239){
+ // Reuse the JPEG segment parser, including minimal orientation handling.
+ let segment=await read(p-2,n+2),small=new Uint8Array(Math.max(20,n+10));small.set([255,216]);small.set(segment,2);small.set([255,218,0,2],n+4);small.set([255,217],small.length-2);
+ let result=await inspect(small,mask);add(result.tags);if(mask)pieces.push(result.data.slice(2,result.data.length-(small.length-n-4)))
+ }else take(start,e);
+ p=e;
+ if(m===218){
+ scan=true;let ff=false;
+ outer:while(p<size){const chunk=await read(p,2097152);for(let i=0;i<chunk.length;i++){let c=chunk[i];if(ff&&c!==0&&!(c>=208&&c<=215)){p+=i-1;break outer}ff=c===255}p+=chunk.length}
+ take(e,p)
+ }
+ }
+ validate(done)
+ }
+ return {data:mask?new Blob(pieces,{type}):file,type,ext,tags:[...tags].join(' · ')||'—'}
+}

@@ -1,7 +1,6 @@
 package ua.clearframe.local;
 
 import java.io.*;
-import java.nio.file.Files;
 import java.util.*;
 
 final class Engine {
@@ -36,17 +35,12 @@ final class Engine {
       new Boxes(in, first, image);
       if (mask != 0) new Boxes(in, last, image);
     } else {
-      long cap = Math.min(32000000L, Runtime.getRuntime().maxMemory() / 9);
-      if (in.length() > cap) throw new IOException("Size");
-      byte[] data = Files.readAllBytes(in.toPath());
-      Clean c = new Clean(data, first);
+      Clean c = new Clean(in, mask == 0 ? null : tmp, first);
       mime = c.mime;
       ext = c.ext;
       if (mask != 0) {
-        byte[] b = c.result();
-        Files.write(tmp.toPath(), b);
         result = tmp;
-        new Clean(b, last);
+        new Clean(tmp, null, last);
       }
     }
     before = first.describe();
