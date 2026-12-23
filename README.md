@@ -1,32 +1,57 @@
-# ClearFrame 1.4.1
+<div align="center">
+  <img src="docs/icon.svg" width="88" height="88" alt="ClearFrame">
+  <h1>ClearFrame</h1>
+  <p><strong>Захист приватности перед публікацією в соцмережах</strong><br>
+  Remove metadata from photos, videos and PDFs before sharing.</p>
+  <p><strong><a href="https://play.google.com/store/apps/details?id=ua.clearframe.local">Google Play</a></strong>　·　<strong><a href="https://famous37.github.io/clearframe-android/">Вебверсія · Web app</a></strong>　·　<strong><a href="https://github.com/famous37/clearframe-android/releases/latest">Android APK</a></strong></p>
+  <p>Android 10+　·　Українська / English　·　Без реклами та реєстрації</p>
+</div>
 
-[Завантажити APK · Download APK](https://github.com/famous37/clearframe-android/releases/download/v1.4.1/ClearFrame-1.4.1.apk) · [Releases](https://github.com/famous37/clearframe-android/releases)
+---
 
-[Вебверсія · Web app](https://famous37.github.io/clearframe-android/) · **Василь Шлемко · Vasyl Shlemko**
+## Що може розповісти ваш файл?
 
-**Android 10+ · Українська / English · Local processing · No ads**
+Навіть якщо на фото немає адреси, у файлі можуть залишитися точні координати місця зйомки. Фотографії, відео й документи також можуть містити дату створення, модель пристрою, ім’я автора та назву редактора.
 
-## Українською
+**ClearFrame** показує знайдені метадані й створює очищену копію на вашому пристрої. Оригінал залишається без змін.
 
-Торкніться фото або мініатюри в стрічці. Гортайте зображення свайпом, збільшуйте подвійним дотиком або двома пальцями. Підтримка перегляду HEIC залежить від пристрою й браузера. На Android кнопка оновлення показує перебіг перевірки й пропонує завантажити нову версію, якщо вона доступна.
+### Як скористатися
 
-Угорі можна змінити мову й відкрити довідку ⓘ. Поглиблене очищення охоплює всі підтримувані групи та перевіряє результат. У вибірковому режимі вкажіть потрібні групи.
+1. **Виберіть файли.** Перегляньте фото й відкрийте звіт про знайдені дані.
+2. **Оберіть режим.** Поглиблений видаляє всі підтримувані групи метаданих. У вибірковому ви самі визначаєте, що прибрати.
+3. **Збережіть копії.** Порівняйте звіти до й після очищення. Перевірте вигляд файлу перед надсиланням.
 
-Виберіть файли, перегляньте знайдені метадані й позначте групи для видалення. Натисніть **Очистити й зберегти копії**. Порівняйте звіти до й після обробки. Копії зберігаються в підпапці ClearFrame у Pictures, Movies або Download.
+На Android можна почати з галереї через **Поділитися → ClearFrame**. На iPhone, iPad або комп’ютері відкрийте [вебверсію](https://famous37.github.io/clearframe-android/) і завантажте потрібні копії перед очищенням історії.
 
-Для швидкого очищення увімкніть відповідний перемикач і виберіть **Поділитися → ClearFrame** у галереї. Застосунок створить копії й відкриє системне меню надсилання. Одержувача обираєте ви.
+### Які дані можна прибрати
 
-Згадки про генератори ШІ в метаданих є підказками. C2PA може походити й від камери. ClearFrame не перевіряє достовірність таких записів. Видалення метаданих може порушити чинність цифрових свідоцтв. Написи та обличчя у файлі залишаються видимими.
+| Файли | Підтримувані дані та обмеження |
+| --- | --- |
+| JPEG, PNG, WebP | EXIF, GPS, XMP, IPTC, коментарі та відомості про походження C2PA/JUMBF залежно від формату. У JPEG може зберігатися орієнтація кадру. |
+| HEIC | EXIF і XMP у підтримуваних структурах файлу. |
+| MP4 | Дати й поширені теги. Окремі доріжки, субтитри й телеметрія можуть містити додаткові дані. |
+| PDF | Властивості документа та XMP каталогу. Анотації, вкладення й текст сторінок залишаються. |
 
-**Оновлення** — натисніть «Перевірити оновлення» або ввімкніть «Сповіщати про нові версії». Перевірка стабільного випуску на GitHub потребує інтернету. Android може відкласти фонову перевірку для економії заряду. Торкніться сповіщення, завантажте APK і підтвердьте встановлення.
+**Важливо.** Обличчя, написи й водяні знаки залишаються видимими. Видалення метаданих може порушити чинність цифрових свідоцтв. Згадки про ШІ у звіті не доводять походження файлу, а очищення не гарантує анонімности чи відсутности позначок у соцмережах.
 
-**Очистити історію** прибирає зі списку поточні файли та звіти. Збережені копії залишаються. У браузері спочатку завантажте потрібні копії. Фіксованої межі для фото немає. Доступний розмір залежить від пам’яті та вільного місця.
+### Приватність і оновлення
+
+- **[Google Play](https://play.google.com/store/apps/details?id=ua.clearframe.local)** — автономна версія без дозволу на інтернет. Оновлення через магазин.
+- **[GitHub APK](https://github.com/famous37/clearframe-android/releases/latest)** — ручна перевірка оновлень або сповіщення про нові випуски через GitHub.
+- **[Браузер](https://famous37.github.io/clearframe-android/)** — файли обробляються локально у вкладці. Після очищення історії збережені на пристрої копії залишаються.
+
+[Політика конфіденційности Google Play](https://famous37.github.io/clearframe-android/privacy.html) · [Повідомити про помилку](https://github.com/famous37/clearframe-android/issues)
 
 ## English
 
-Tap a photo or thumbnail to open the viewer. Swipe to browse and pinch or double-tap to zoom. HEIC previews depend on device and browser support. On Android the update button shows progress and offers the APK when a new version is available.
+ClearFrame helps you check what a file reveals before posting it online. Inspect a single photo or a batch, remove supported metadata and compare the results. Your files stay on your device. Originals are preserved.
 
-Choose files to inspect recognized metadata. Select categories, save clean copies and compare before and after. Optional Quick clean accepts shared files and opens the Android share sheet after saving. Originals stay intact. Clear history drops the current batch and reports without deleting saved files. Enable optional Android notifications for daily stable release checks, subject to system scheduling. A manual check is also available. Network access is used to request the latest release from the GitHub API. No selected file is uploaded. Tap a notification to download the APK from GitHub, then confirm installation.
+Choose **Deep** to remove all supported metadata groups or **Custom** to select individual categories. Save the cleaned copies and check the visible content before sharing. On Android, use **Share → ClearFrame** directly from your gallery.
+
+The [Google Play edition](https://play.google.com/store/apps/details?id=ua.clearframe.local) works offline and updates through the store. The [GitHub APK](https://github.com/famous37/clearframe-android/releases/latest) offers optional update checks through GitHub. On iPhone, iPad and desktop, use the [web app](https://famous37.github.io/clearframe-android/) and download your copies before clearing history.
+
+<details>
+<summary>Supported formats and limitations</summary>
 
 | Format | Scope and limitations |
 | --- | --- |
@@ -37,11 +62,12 @@ Choose files to inspect recognized metadata. Select categories, save clean copie
 
 Categories act on complete blocks. Location may occur in several groups. AI keyword matching covers selected metadata only. It does not authenticate provenance or predict platform labels. Keep originals. This is not a complete anonymization tool.
 
-## Browser
+Image size depends on available memory and storage. The browser limits PDFs to 100 MB and uses [pdf-lib 1.17.1](docs/pdf-lib-LICENSE.md).
 
-Open the web app in a modern browser. Switch UA/EN in the header. Deep mode checks compressed PNG text, residual metadata and generator references. Use Custom for individual categories. Processing stays in the browser. Download each output before clearing the list. Images depend on browser memory and available storage. PDFs are limited to 100 MB. The web version bundles [pdf-lib 1.17.1](docs/pdf-lib-LICENSE.md).
+</details>
 
-## Build and verification
+<details>
+<summary>Build and verify the GitHub APK</summary>
 
 Linux, Bash, JDK 17, curl, unzip, zip, Android SDK Platform 35 and Build Tools 35.0.0. Export ANDROID_HOME and run `bash build.sh`. Use `KEYSTORE=/path/to/key.jks bash build.sh` to sign a personal build. A different signing key cannot update the distributed APK.
 
@@ -50,4 +76,9 @@ Includes [PdfBox-Android 2.0.27.0](https://github.com/TomRoush/PdfBox-Android) b
 - Application ID — `ua.clearframe.local`, version code 6
 - APK SHA-256 — `2628db968057fe7cd8d586c16e619d5773f6256c5040baff7608c2388529f71b`
 - Signing certificate SHA-256 — `9ac2b9ce4f7afac36c952adf7cf2ce832ed6a62e889b2c0fccd6759a90df30bc`
-- Stable channel. File processing, browser workflows and APK signature checked. Android device testing pending.
+
+</details>
+
+---
+
+**Василь Шлемко · Vasyl Shlemko**　·　[Privacy policy](https://famous37.github.io/clearframe-android/privacy.html#en)　·　[Report an issue](https://github.com/famous37/clearframe-android/issues)
