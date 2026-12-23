@@ -1,33 +1,39 @@
-# ClearFrame for Android
+# ClearFrame 1.1.0
 
-[Завантажити APK 1.0 · Download APK](https://github.com/famous37/clearframe-android/raw/main/downloads/ClearFrame-1.0.apk)
+[Завантажити APK · Download APK](https://github.com/famous37/clearframe-android/releases/download/v1.1.0/ClearFrame-1.1.0.apk) · [Releases](https://github.com/famous37/clearframe-android/releases)
 
-**Android 10+ · Українська / English · JPEG, PNG, WebP · 32 MB per file**
+**Android 10+ · Українська / English · Offline · No ads**
 
 ## Українською
 
-ClearFrame створює очищені копії фотографій без повторного стиснення. Застосунок працює на пристрої, не запитує доступу до інтернету й не містить реклами.
+Виберіть файли, перегляньте знайдені метадані й позначте групи для видалення. Натисніть **Очистити й зберегти копії**. Порівняйте звіти до й після обробки. Копії зберігаються в підпапці ClearFrame у Pictures, Movies або Download.
 
-1. Натисніть **Вибрати й очистити** або відкрийте фото через **Поділитися → ClearFrame**.
-2. Виберіть одне чи кілька зображень. Копії з’являться в папці **Pictures/ClearFrame**.
-3. Перевірте копії перед надсиланням. Ориґінали залишаються без змін.
+Для швидкого очищення увімкніть відповідний перемикач і виберіть **Поділитися → ClearFrame** у галереї. Застосунок створить копії й відкриє системне меню надсилання. Одержувача обираєте ви.
 
-Застосунок видаляє поширені блоки EXIF, XMP, GPS та C2PA. Зберігає колірні профілі та орієнтацію JPEG. Перевіряйте поворот PNG і WebP. Написи, обличчя та інші дані в самих пікселях залишаються видимими. Додаткові дані HDR і рухомих фото можуть втрачатися.
+Згадки про генератори ШІ в метаданих є підказками. C2PA може походити й від камери. ClearFrame не перевіряє достовірність таких записів. Видалення метаданих може порушити чинність цифрових свідоцтв. Написи та обличчя у файлі залишаються видимими.
+
+**Оновлення** — відкрийте «Оновлення на GitHub» і встановіть APK поверх попередньої версії. Застосунок не має дозволу на інтернет. Браузер відкривається окремо.
 
 ## English
 
-ClearFrame saves copies without recompressing the image. Select photos in the app or use **Share → ClearFrame**. Find the results in **Pictures/ClearFrame**. Originals stay unchanged. Processing is local, with no ads or internet permission.
+Choose files to inspect recognized metadata. Select categories, save clean copies and compare before and after. Optional Quick clean accepts shared files and opens the Android share sheet after saving. Originals stay intact. The app has no internet permission. Updates open GitHub Releases in your browser for manual installation.
 
-The app removes common metadata blocks including EXIF location data, XMP and C2PA credentials. It preserves color profiles and JPEG orientation. Check PNG and WebP rotation. Visible text and faces remain. Auxiliary HDR and motion data may be lost. Metadata removal does not guarantee anonymity or change how a platform labels an image.
+| Format | Scope and limitations |
+| --- | --- |
+| JPEG, PNG, WebP | Up to 32 MB per file, lower on low-memory devices. Compressed image data is copied. JPEG orientation may remain as minimal EXIF. Check rotation. Motion Photos and MPF are skipped. |
+| HEIC | Standard single-extent EXIF and XMP data in mdat. Unsupported layouts are skipped. |
+| MP4 | Common user metadata containers and timestamps. Individual tracks, subtitles and embedded telemetry may contain other information. |
+| PDF | Document properties and catalog XMP. Signed and encrypted PDFs are skipped. Page annotations, attachments and visible content remain. |
 
-## Build
+Categories act on complete blocks. Location may occur in several groups. AI keyword matching covers selected metadata only. It does not authenticate provenance or predict platform labels. Keep originals. This is not a complete anonymization tool.
 
-Use Bash, JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.0. Set ANDROID_HOME to your SDK directory. Run `bash build.sh` for build/unsigned.apk. To sign with your own key, run `KEYSTORE=/path/to/key.jks bash build.sh`. A differently signed build cannot update an existing installation.
+## Build and verification
 
-## Version 1.0
+Linux, Bash, JDK 17, curl, unzip, zip, Android SDK Platform 35 and Build Tools 35.0.0. Export ANDROID_HOME and run `bash build.sh`. Use `KEYSTORE=/path/to/key.jks bash build.sh` to sign a personal build. A different signing key cannot update the distributed APK.
 
-The APK signature was verified. Decoded pixels matched before and after processing on 4K JPEG, PNG and WebP samples and an animated WebP sample. Android device testing is pending.
+Includes [PdfBox-Android 2.0.27.0](https://github.com/TomRoush/PdfBox-Android) by Tom Roush, based on Apache PDFBox, under the [Apache License 2.0](licenses/Apache-2.0.txt). The build downloads the pinned AAR from Maven Central and checks its digest.
 
-SHA-256 · ClearFrame-1.0.apk
-
-`58bce853ccd7e8c6c38d4bb2f8d1f9a734394321ca70c829c3aba14e63dd9346`
+- Application ID — `ua.clearframe.local`, version code 2
+- APK SHA-256 — `8b01a7971e2c303848e7c49013292568eeca251576bdfd59ff1c2c47b21c54e5`
+- Signing certificate SHA-256 — `9ac2b9ce4f7afac36c952adf7cf2ce832ed6a62e889b2c0fccd6759a90df30bc`
+- Pre-release. File processing and APK signature checked. Android installation and UI tests pending.
