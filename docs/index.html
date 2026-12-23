@@ -1,6 +1,6 @@
 <!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; object-src 'none';base-uri 'none';form-action 'none'">
-<title>ClearFrame · 1.3.0</title><link rel="icon" href="icon.svg"><style>
+<title>ClearFrame · 1.4.0</title><link rel="icon" href="icon.svg"><style>
 *{box-sizing:border-box}body{margin:0;--bg:#f2f6f5;--text:#13383c;--soft:#506a6d;--card:white;--accent:#076455;--line:#dce8e6;--on:white;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif;min-height:100vh}body.dark{color-scheme:dark;--bg:#0f191c;--text:#ecfffb;--soft:#aec6c6;--card:#192a2f;--accent:#8debc8;--line:#304148;--on:#102927}
 button,a,label{cursor:pointer;-webkit-tap-highlight-color:transparent}button,input,a{font:inherit;accent-color:var(--accent)}button,a{color:var(--accent);font-weight:650;border:none;text-decoration:none}button{background:var(--card);padding:10px 16px;border-radius:14px;min-height:44px}button:hover,a:hover{filter:brightness(.93)}button:active{transform:scale(.985)}button:disabled{opacity:.55;cursor:wait}a:hover{text-decoration:underline}
 nav{position:sticky;top:0;z-index:3;background:var(--bg);padding-top:env(safe-area-inset-top)}header,main,footer{width:min(100% - 32px,920px);margin:auto}header,footer,.row,.brand{display:flex;align-items:center;gap:9px}header{padding:16px 0}.brand{font-weight:750;letter-spacing:-.8px;font-size:23px;margin-right:auto}.brand img{width:36px}.icon{padding:10px;width:44px;display:grid;place-items:center}.icon svg{width:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
@@ -11,18 +11,44 @@ h1,h2,p{margin:0}h1{font-size:clamp(29px,4vw,39px);letter-spacing:-1.4px;line-he
 .modes{display:flex;padding:4px;background:var(--bg);border-radius:16px;margin:15px 0 12px}.modes button{flex:1;padding:8px 5px;font-size:15px;background:none;color:var(--text)}.modes [aria-pressed=true],.primary{background:var(--accent);color:var(--on)}label{display:flex;gap:10px;align-items:center;min-height:43px;font-size:15px}input{width:19px;height:19px}#options{display:flex;flex-direction:column;gap:14px}.row{justify-content:space-between}.settings{padding-block:11px}#results{grid-column:1/-1;overflow-wrap:anywhere}article{padding:14px 0;border-top:1px solid var(--line);margin-top:12px}article a{display:inline-block;margin-top:8px}footer{justify-content:space-between;color:var(--soft);font-size:14px;padding:24px 0 40px}dialog{color:var(--text);width:min(94%,440px);padding:25px}dialog::backdrop{background:#081b22a6;backdrop-filter:blur(4px)}dialog p{margin:14px 0;white-space:pre-line}dialog button{width:100%}[hidden]{display:none!important}
 @media(max-width:740px){main{grid-template-columns:1fr;margin-top:2px;gap:14px}header,main,footer{max-width:510px}.hero{padding:22px;min-height:0;gap:20px}.hero small{display:none}.hero p{font-size:13px}.art{width:185px}h1{font-size:26px;margin-bottom:9px}section{padding:18px}header{padding:11px 0;gap:6px}.brand{font-size:20px}.brand img{width:32px}#lang{padding-inline:10px;font-size:14px}#results{grid-row:2}.row{flex-wrap:wrap}}
 .settings input{appearance:none;position:relative;background:#84999b;border-radius:20px;width:44px;height:25px;cursor:pointer}.settings input:before{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:white;transition:transform .16s}.settings input:checked{background:var(--accent)}.settings input:checked:before{transform:translateX(19px);background:var(--on)}.settings label{min-height:52px}@media(max-width:740px){.art{right:-21px;width:156px;top:-37px}}
-article strong{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin-bottom:6px}article a{border-radius:14px;background:var(--accent);color:var(--on);padding:11px 18px}details{margin:8px 0;color:var(--accent);font-size:14px}summary{cursor:pointer;padding:6px 0}#notice{text-align:center;color:var(--accent);padding:12px}#clear{font-size:14px;padding-inline:4px}#list article:last-child{padding-bottom:0}#results .row{flex-wrap:wrap}#results .primary{order:3}@media(max-width:740px){#results .primary,article a{width:100%;text-align:center}#results{padding:16px}} </style></head>
+article strong{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin-bottom:6px}article a{border-radius:14px;background:var(--accent);color:var(--on);padding:11px 18px}details{margin:8px 0;color:var(--accent);font-size:14px}summary{cursor:pointer;padding:6px 0}#notice{text-align:center;color:var(--accent);padding:12px}#clear{font-size:14px;padding-inline:4px}#list article:last-child{padding-bottom:0}#results .row{flex-wrap:wrap}#results .primary{order:3}@media(max-width:740px){#results .primary,article a{width:100%;text-align:center}#results{padding:16px}} .hero{min-width:0;gap:18px}.hero:has(#strip:not([hidden])) .art{opacity:.4}
+#strip{display:flex;gap:9px;overflow:auto;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#97e6c6 transparent;padding-bottom:4px}
+#strip button{position:relative;flex:0 0 110px;min-height:0;height:110px;overflow:hidden;background:#0b3031;color:white;padding:0;scroll-snap-align:start;border:1px solid #ffffff40}
+#strip img{height:100%;width:100%;display:block;object-fit:cover}
+#strip button:only-child{flex-basis:100%;height:clamp(150px,24vh,250px)}
+#strip button:only-child img{object-fit:contain}
+#strip span{position:absolute;bottom:6px;right:6px;padding:3px 8px;border-radius:16px;background:#071b20c9;font-size:12px;min-width:24px}
+#strip svg{width:16px;height:16px;display:block}
+#strip button:focus-visible{outline:3px solid #afffd4;outline-offset:-4px}
+#viewer{max-width:100%;max-height:100%;width:100%;height:100dvh;border:0;border-radius:0;padding:max(10px,env(safe-area-inset-top)) 14px max(10px,env(safe-area-inset-bottom));background:#071319;color:white}
+#viewer[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px}
+body:has(#viewer[open]){overflow:hidden}
+#viewer .row{flex-wrap:nowrap;justify-content:space-between}
+#viewer button{background:#1f383a;color:#e5fff5;width:46px;min-width:46px;font-size:25px;line-height:1;padding:0;height:46px}
+#viewer figcaption{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:#c2deda;text-align:center}
+#stage{display:grid;place-items:center;overflow:hidden;touch-action:none;position:relative;cursor:zoom-in}
+#stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;user-select:none;pointer-events:none}
+#viewer strong{font-size:16px;flex:1}
+#viewer .row:last-child{justify-content:center;gap:18px}
+#viewer figcaption{flex:1;max-width:630px}
+footer a{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--card);padding:11px 16px;border-radius:14px;border:1px solid var(--line);font-size:14px}
+footer a:hover{text-decoration:none;border-color:var(--accent)}
+footer svg{width:20px;height:20px}
+#options{min-width:0}.hero:has(#strip:not([hidden])) small{display:none}
+@media(max-width:740px){#strip button{height:94px;flex-basis:94px}.hero:has(#strip:not([hidden])) h1{font-size:21px;margin:0}.hero:has(#strip:not([hidden])) p{display:none}.hero:has(#strip:not([hidden])){gap:12px}.hero:has(#strip:not([hidden])) #pick{min-height:44px}.hero:has(#strip:not([hidden])) .local{display:none}}
+</style></head>
 <body>
 <nav><header><div class="brand"><img src="icon.svg" alt="">ClearFrame</div><button id="lang">UA / EN</button><button id="info" class="icon" aria-label="Про застосунок"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5M12 7.5v.1"/></svg></button></header></nav>
 <p id="notice" hidden role="status" data-i="notice"></p><main><section class="hero" id="drop">
 <svg class="art" viewBox="0 0 260 248" fill="none" stroke="#a1f7d9" aria-hidden="true"><g opacity=".18"><circle cx="168" cy="114" r="75"/><circle cx="168" cy="114" r="94"/><circle cx="168" cy="114" r="113"/><circle cx="168" cy="114" r="132"/></g><g transform="translate(119 72) rotate(14 45 45)" stroke-width="3" opacity=".65"><rect x="10" y="7" width="73" height="73" rx="15" fill="#176656"/><path d="M11 63L32 41 53 62 65 49 82 66"/><path d="M67 -12Q69 9 90 11Q69 13 67 34Q65 13 44 11Q65 9 67 -12" fill="#acffdf" stroke="none"/></g></svg>
 <div class="local" data-i="local"></div><div><h1 data-i="title"></h1><p>JPEG · PNG · WebP · HEIC · PDF · MP4</p></div>
-<div><input type="file" id="input" accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.pdf,.mp4" hidden multiple><button id="pick" data-i="pick"></button><small data-i="drag"></small></div></section>
+<div id="strip" hidden></div><div><input type="file" id="input" accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.pdf,.mp4" hidden multiple><button id="pick" data-i="pick"></button><small data-i="drag"></small></div></section>
 <div id="options"><section><h2 data-i="mode"></h2><div class="modes"><button id="deep" data-i="deep"></button><button id="custom" data-i="custom"></button></div><p id="hint" data-i="hint"></p>
 <div id="fields" hidden><label><input type="checkbox" value="1"><span data-i="geo"></span></label><label><input type="checkbox" value="2">XMP</label><label><input type="checkbox" value="4">C2PA / JUMBF</label><label><input type="checkbox" value="8"><span data-i="other"></span></label></div>
 </section><section class="settings"><label class="row"><span data-i="quick"></span><input type="checkbox" id="quick"></label><label class="row"><span data-i="night"></span><input type="checkbox" id="night"></label></section></div>
 <section hidden id="results" aria-live="polite"><div class="row"><h2 id="count"></h2><button class="primary" id="clean" data-i="clean"></button><button id="clear" data-i="clear"></button></div><div id="list"></div></section>
 </main>
-<footer><span>ClearFrame 1.3.0</span><a href="https://github.com/famous37/clearframe-android/releases/download/v1.3.0/ClearFrame-1.3.0.apk">Android APK ↓</a></footer>
-<dialog id="about"><h2>ClearFrame 1.3.0</h2><p data-i="by"></p><p data-i="purpose"></p><p data-i="limits"></p><button class="primary" id="closeBtn" data-i="close"></button></dialog>
-<script src="pdf-lib.min.js"></script><script src="engine.js"></script><script src="ui.js"></script></body></html>
+<footer><span>ClearFrame 1.4.0</span><a href="https://github.com/famous37/clearframe-android/releases/download/v1.4.0/ClearFrame-1.4.0.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Android APK</a></footer>
+<dialog id="viewer" aria-labelledby="position"><div class="row"><strong id="position"></strong><button id="zoom">＋</button><button id="exit">×</button></div><div id="stage"><img id="full" alt=""><span id="missing" hidden></span></div><div class="row"><button id="previous">‹</button><figcaption id="caption"></figcaption><button id="forward">›</button></div></dialog>
+<dialog id="about"><h2>ClearFrame 1.4.0</h2><p data-i="by"></p><p data-i="purpose"></p><p data-i="limits"></p><button class="primary" id="closeBtn" data-i="close"></button></dialog>
+<script src="pdf-lib.min.js"></script><script src="engine.js"></script><script src="gallery.js"></script><script src="ui.js"></script></body></html>

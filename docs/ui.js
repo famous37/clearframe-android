@@ -9,6 +9,7 @@ let en=get('lang',navigator.language.startsWith('uk')?'uk':'en')==='en',deep=get
 const t=k=>strings[k][+en],boxes=[...document.querySelectorAll('#fields input')];
 const mask=()=>deep?31:boxes.reduce((x,c)=>x+(c.checked?Number(c.value):0),0);
 function draw(){
+ gallery.translate(en);
  document.documentElement.lang=en?'en':'uk';$('lang').textContent=en?'EN / UA':'UA / EN';$('info').setAttribute('aria-label',t('info'));
  document.querySelectorAll('[data-i]').forEach(el=>el.textContent=t(el.dataset.i));
  $('fields').hidden=deep;$('hint').hidden=!deep;
@@ -21,15 +22,16 @@ function draw(){
  let item=document.createElement('article');$('list').append(item);
  function add(tag,value){let el=document.createElement(tag);el.textContent=value;item.append(el);return el}
  let title=add('strong',r.file.name);title.title=r.file.name;
+ if(gallery.has(r.file)){title.style.cursor='zoom-in';title.onclick=()=>gallery.open(r.file);title.tabIndex=0;title.setAttribute('role','button');title.onkeydown=e=>{if(e.key==='Enter')title.click()}}
  if(r.err){add('p',t(r.err));continue}
  for(let key of r.url?['after']:['before'])if(r[key])add('p',t(key)+' · '+(r[key]==='—'?t('none'):en?r[key]:r[key].replaceAll('AI ·','ШІ ·').replace('MP4 · date','MP4 · дата')));
  if(r.url){let more=add('details','');let summary=document.createElement('summary');summary.textContent=t('more');more.append(summary);let body=document.createElement('p');body.textContent=r.file.name+' · '+t('before')+' · '+(r.before==='—'?t('none'):en?r.before:r.before.replaceAll('AI ·','ШІ ·'));more.append(body);let link=add('a',t('download'));link.download=r.filename;link.href=r.url;link.onclick=()=>{r.clicked=true}}
  }
 }
-function reset(){for(let r of rows)if(r.url)URL.revokeObjectURL(r.url);rows=[];$('input').value=''}
+function reset(){gallery.clear();for(let r of rows)if(r.url)URL.revokeObjectURL(r.url);rows=[];$('input').value=''}
 async function run(files,save){
  if(busy||!files.length)return;
- busy=true;$('notice').hidden=true;reset();draw();let m=save?mask():0;
+ busy=true;$('notice').hidden=true;reset();gallery.show(files,en);draw();let m=save?mask():0;
  for(let file of files){
  let r={file};rows.push(r);
  try{let x=await processBlob(file,m);r.before=x.tags;

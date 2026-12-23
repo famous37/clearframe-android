@@ -20,6 +20,9 @@ public class Main extends Activity {
   int bg, card, ink, soft, accent;
   LinearLayout root, reports;
   ScrollView scroll;
+  Gallery gallery;
+  TextView updateNote;
+  ProgressBar updating;
   TextView status;
   Button pick, clean, share, erase, checkUpdate;
   Switch alerts;
@@ -81,7 +84,14 @@ public class Main extends Activity {
     b.setTextColor(primary ? bg : accent);
     b.setBackground(rounded(primary ? accent : card));
     b.setMinHeight(d(52));
+    b.setStateListAnimator(null);
     b.setElevation(0);
+    b.setTranslationZ(0);
+    b.setPadding(d(12), d(10), d(12), d(10));
+    b.setTypeface(Typeface.create("sans-serif-medium", 0));
+    b.setForeground(
+        new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x22099778), null, rounded(Color.WHITE)));
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
     lp.topMargin = d(10);
     box.addView(b, lp);
@@ -167,9 +177,15 @@ public class Main extends Activity {
     line(top, t("●   НА ПРИСТРОЇ", "●   ON DEVICE"), 12, 0xffa7f2ce).setLetterSpacing(.09f);
     status = line(top, t("Очищення метаданих", "Clean metadata"), 23, Color.WHITE);
     formats = line(top, "JPEG  ·  PNG  ·  WebP  ·  HEIC  ·  PDF  ·  MP4", 13, 0xffd6ede8);
+    gallery = new Gallery(this);
+    LinearLayout.LayoutParams images = new LinearLayout.LayoutParams(-1, -2);
+    images.topMargin = d(8);
+    images.bottomMargin = d(4);
+    top.addView(gallery, images);
     pick = button(top, t("＋   Вибрати файли", "＋   Choose files"), true);
     pick.setBackground(rounded(0xffabf6d2));
     pick.setTextColor(0xff103c40);
+    pick.setTextSize(16);
     pick.setOnClickListener(
         v -> {
           Intent i =
@@ -203,6 +219,7 @@ public class Main extends Activity {
     erase.setOnClickListener(
         v -> {
           if (!busy) {
+            gallery.reset();
             items.clear();
             saved.clear();
             resetReports();
@@ -214,6 +231,7 @@ public class Main extends Activity {
             pick.setText(t("＋   Вибрати файли", "＋   Choose files"));
             pick.setBackground(rounded(0xffabf6d2));
             pick.setTextColor(0xff103c40);
+            pick.setTextSize(16);
             pick.setMinHeight(d(52));
             scroll.scrollTo(0, 0);
             toast(t("Історію очищено. Файли збережено.", "History cleared. Files kept."));
@@ -325,7 +343,10 @@ public class Main extends Activity {
     updates.addView(updateRow, -1, -2);
     TextView heading = line(updateRow, t("Оновлення", "Updates"), 18, ink);
     heading.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-    line(updateRow, Version.CURRENT, 14, soft);
+    TextView versionBadge = line(updateRow, "v" + Version.CURRENT, 13, accent);
+    versionBadge.setBackground(rounded(dark ? 0xff24423d : 0xffe3f4ed));
+    versionBadge.setPadding(d(11), d(5), d(11), d(5));
+    versionBadge.setTypeface(Typeface.DEFAULT_BOLD);
     alerts =
         toggle(
             updates,
@@ -339,18 +360,30 @@ public class Main extends Activity {
             requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 51);
             return;
           }
+          if (updateNote != null) {
+            updateNote.setText(
+                t("Автоматична перевірка раз на добу.", "Automatic checks once a day."));
+            updateNote.setVisibility(on ? 0 : 8);
+          }
           setAlerts(on);
         });
-    line(
-        updates,
-        t(
-            "Перевірка на GitHub раз на добу. Файли залишаються на пристрої.",
-            "Daily GitHub check. Your files stay on this device."),
-        13,
-        soft);
-    checkUpdate = button(updates, t("Перевірити оновлення", "Check for updates"), false);
-    checkUpdate.setBackground(rounded(bg));
+    updateNote =
+        line(
+            updates,
+            t("Автоматична перевірка раз на добу.", "Automatic checks once a day."),
+            13,
+            soft);
+    updateNote.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    updateNote.setVisibility(alerts.isChecked() ? 0 : 8);
+    updates.setPadding(d(16), d(15), d(16), d(16));
+    checkUpdate = button(updates, "", true);
     checkUpdate.setOnClickListener(v -> checkNow());
+    updating = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+    updating.setIndeterminate(true);
+    updating.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(accent));
+    updates.addView(updating, -1, d(6));
+    updating.setVisibility(8);
+    updateAction(0);
     if (state == null
         && (Intent.ACTION_SEND.equals(getIntent().getAction())
             || Intent.ACTION_SEND_MULTIPLE.equals(getIntent().getAction())))
@@ -400,6 +433,112 @@ public class Main extends Activity {
     }
   }
 
+  @Override
+  protected void onDestroy() {
+    if (gallery != null) gallery.stop();
+    super.onDestroy();
+  }
+
+  void updateAction(int state) {
+    boolean loading = state == 1, ready = state == 3;
+    checkUpdate.setEnabled(!loading);
+    updating.setVisibility(loading ? 0 : 8);
+    int fg = ready ? bg : accent, fill = ready ? accent : dark ? 0xff243e3d : 0xffe2f4ec;
+    GradientDrawable face = rounded(fill);
+    face.setCornerRadius(d(15));
+    checkUpdate.setBackground(face);
+    checkUpdate.setTextColor(fg);
+    String label =
+        loading
+            ? t("Перевіряю…", "Checking…")
+            : ready
+                ? t("Завантажити APK ", "Download APK ") + downloadVersion
+                : state == 2
+                    ? t("Перевірити ще раз", "Check again")
+                    : state == 4
+                        ? t("Повторити перевірку", "Retry")
+                        : t("Перевірити оновлення", "Check for updates");
+    checkUpdate.setText(label);
+    checkUpdate.setCompoundDrawablesRelative(
+        new UpdateIcon(d(21), fg, ready),
+        null,
+        new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT) {
+          {
+            setBounds(0, 0, d(21), d(21));
+          }
+        },
+        null);
+    checkUpdate.setCompoundDrawablePadding(d(4));
+    if (loading) updateNote.setVisibility(8);
+    if (state >= 2) {
+      updateNote.setVisibility(0);
+      updateNote.setTextColor(state == 4 ? soft : accent);
+      updateNote.setText(
+          state == 2
+              ? t("Встановлено останню версію", "You’re up to date")
+              : ready
+                  ? t("Доступне оновлення з GitHub", "An update is available on GitHub")
+                  : t(
+                      "Немає зв’язку з GitHub. Відкрити релізи ↗",
+                      "Cannot reach GitHub. Open releases ↗"));
+      updateNote.setOnClickListener(state == 4 ? v -> open(Version.ROOT + "latest") : null);
+    }
+  }
+
+  static final class UpdateIcon extends android.graphics.drawable.Drawable {
+    final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final boolean down;
+
+    UpdateIcon(int size, int color, boolean download) {
+      setBounds(0, 0, size, size);
+      down = download;
+      p.setStyle(Paint.Style.STROKE);
+      p.setStrokeWidth(2);
+      p.setStrokeCap(Paint.Cap.ROUND);
+      p.setStrokeJoin(Paint.Join.ROUND);
+      p.setColor(color);
+    }
+
+    @Override
+    public void draw(Canvas c) {
+      Rect b = getBounds();
+      int count = c.save();
+      c.translate(b.left, b.top);
+      c.scale(b.width() / 24f, b.height() / 24f);
+      Path path = new Path();
+      if (down) {
+        path.moveTo(12, 3);
+        path.lineTo(12, 15);
+        path.moveTo(7, 10);
+        path.lineTo(12, 15);
+        path.lineTo(17, 10);
+        path.moveTo(4, 16);
+        path.lineTo(4, 20);
+        path.lineTo(20, 20);
+        path.lineTo(20, 16);
+      } else {
+        c.drawArc(3, 3, 21, 21, 30, 310, false, p);
+        path.moveTo(20, 3);
+        path.lineTo(20, 9);
+        path.lineTo(14, 9);
+      }
+      c.drawPath(path, p);
+      c.restoreToCount(count);
+    }
+
+    public void setAlpha(int a) {
+      p.setAlpha(a);
+    }
+
+    public void setColorFilter(ColorFilter f) {
+      p.setColorFilter(f);
+    }
+
+    public int getOpacity() {
+      return PixelFormat.TRANSLUCENT;
+    }
+  }
+
   void checkNow() {
     if (checking) return;
     if (downloadVersion != null) {
@@ -407,7 +546,7 @@ public class Main extends Activity {
       return;
     }
     checking = true;
-    checkUpdate.setText(t("Перевіряю…", "Checking…"));
+    updateAction(1);
     new Thread(
             () -> {
               String v = null;
@@ -420,40 +559,9 @@ public class Main extends Activity {
                   () -> {
                     if (isDestroyed()) return;
                     checking = false;
-                    checkUpdate.setText(t("Перевірити оновлення", "Check for updates"));
                     boolean newer = Version.newer(version);
-                    if (newer) {
-                      downloadVersion = version;
-                      checkUpdate.setText(t("Завантажити APK ", "Download APK ") + version);
-                    }
-                    new AlertDialog.Builder(
-                            this,
-                            dark
-                                ? android.R.style.Theme_Material_Dialog_Alert
-                                : android.R.style.Theme_Material_Light_Dialog_Alert)
-                        .setTitle(
-                            version == null
-                                ? t("Не вдалося перевірити", "Check failed")
-                                : newer
-                                    ? t("Доступна версія ", "Version available · ") + version
-                                    : t("Установлено останню версію", "You’re up to date"))
-                        .setMessage(
-                            version == null
-                                ? t(
-                                    "Перевірте з’єднання або відкрийте GitHub.",
-                                    "Check your connection or visit GitHub.")
-                                : t(
-                                    "APK завантажиться з GitHub. Встановлення підтверджуєте ви.",
-                                    "Download the APK from GitHub. You confirm installation."))
-                        .setPositiveButton(
-                            version == null ? "GitHub" : t("Завантажити APK", "Download APK"),
-                            (d, w) ->
-                                open(
-                                    version == null
-                                        ? Version.ROOT + "latest"
-                                        : Version.apk(version)))
-                        .setNegativeButton(t("Закрити", "Close"), null)
-                        .show();
+                    if (newer) downloadVersion = version;
+                    updateAction(version == null ? 4 : newer ? 3 : 2);
                   });
             })
         .start();
@@ -543,6 +651,7 @@ public class Main extends Activity {
   }
 
   void finishList(boolean save) {
+    gallery.show(items);
     completed = save;
     busy = false;
     formats.setVisibility(8);
@@ -603,7 +712,7 @@ public class Main extends Activity {
             dark
                 ? android.R.style.Theme_Material_Dialog_Alert
                 : android.R.style.Theme_Material_Light_Dialog_Alert)
-        .setTitle("ClearFrame  1.3.0")
+        .setTitle("ClearFrame  1.4.0")
         .setMessage(
             t(
                 "Розробник — Василь Шлемко\n\n"
@@ -729,6 +838,7 @@ public class Main extends Activity {
     int flags = save ? mask() : 0;
     if (save && flags == 0) return;
     busy = true;
+    gallery.show(items);
     pick.setEnabled(false);
     pick.setVisibility(8);
     clean.setVisibility(8);
