@@ -1,7 +1,7 @@
 package ua.clearframe.local;
 
 final class Version {
-  static final String CURRENT = "1.4.0";
+  static final String CURRENT = "1.4.1";
   static final String ROOT = "https://github.com/famous37/clearframe-android/releases/";
 
   static String apk(String ver) {

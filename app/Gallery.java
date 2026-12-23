@@ -125,6 +125,19 @@ final class Gallery extends HorizontalScrollView {
   }
 
   @Override
+  protected void onMeasure(int widthSpec, int heightSpec) {
+    super.onMeasure(widthSpec, heightSpec);
+    // HorizontalScrollView normally allows the child to grow to the bitmap width.
+    if (rail.getChildCount() == 1) {
+      int width = getMeasuredWidth() - getPaddingLeft() - getPaddingRight();
+      if (width > 0) {
+        rail.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(rail.getMeasuredHeight(), MeasureSpec.EXACTLY));
+      }
+    }
+  }
+
+  @Override
   protected void onSizeChanged(int w, int h, int oldw, int oldh) {
     super.onSizeChanged(w, h, oldw, oldh);
     post(this::visibleTiles);
@@ -140,6 +153,7 @@ final class Gallery extends HorizontalScrollView {
       ImageView pic = (ImageView) tile.getTag();
       if (tile.getRight() < left || tile.getLeft() > right) {
         pic.setImageDrawable(null);
+        pic.setBackgroundColor(Color.TRANSPARENT);
         pic.setTag(null);
         continue;
       }
@@ -157,8 +171,8 @@ final class Gallery extends HorizontalScrollView {
                     if (b != null) {
                       pic.setImageBitmap(b);
                       pic.setBackgroundColor(0xff103539);
-                      pic.setAlpha(0);
-                      pic.animate().alpha(1).setDuration(150).start();
+                      // ImageView.setAlpha(int) changes the drawable, independent of View alpha.
+                      pic.setImageAlpha(255);
                     } else
                       ((TextView) ((FrameLayout) tile).getChildAt(0))
                           .setText(a.t("Без прев’ю", "No preview"));

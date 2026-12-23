@@ -1,6 +1,6 @@
-# ClearFrame 1.4.0
+# ClearFrame 1.4.1
 
-[Завантажити APK · Download APK](https://github.com/famous37/clearframe-android/releases/download/v1.4.0/ClearFrame-1.4.0.apk) · [Releases](https://github.com/famous37/clearframe-android/releases)
+[Завантажити APK · Download APK](https://github.com/famous37/clearframe-android/releases/download/v1.4.1/ClearFrame-1.4.1.apk) · [Releases](https://github.com/famous37/clearframe-android/releases)
 
 [Вебверсія · Web app](https://famous37.github.io/clearframe-android/) · **Василь Шлемко · Vasyl Shlemko**
 
@@ -47,7 +47,7 @@ Linux, Bash, JDK 17, curl, unzip, zip, Android SDK Platform 35 and Build Tools 3
 
 Includes [PdfBox-Android 2.0.27.0](https://github.com/TomRoush/PdfBox-Android) by Tom Roush, based on Apache PDFBox, under the [Apache License 2.0](licenses/Apache-2.0.txt). The build downloads the pinned AAR from Maven Central and checks its digest.
 
-- Application ID — `ua.clearframe.local`, version code 5
-- APK SHA-256 — `50614ffabe689a7b36e0ad3e68ce6e50c7193111130897087420de1fdd38daab`
+- Application ID — `ua.clearframe.local`, version code 6
+- APK SHA-256 — `2628db968057fe7cd8d586c16e619d5773f6256c5040baff7608c2388529f71b`
 - Signing certificate SHA-256 — `9ac2b9ce4f7afac36c952adf7cf2ce832ed6a62e889b2c0fccd6759a90df30bc`
 - Stable channel. File processing, browser workflows and APK signature checked. Android device testing pending.
