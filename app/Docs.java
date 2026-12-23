@@ -36,6 +36,12 @@ final class Docs {
         }
         if (r.selected(2)) doc.getDocumentCatalog().setMetadata(null);
       }
+      for (PDPage page : doc.getPages()) {
+        if (page.getCOSObject().containsKey(COSName.METADATA)) {
+          r.tags.add("XMP · page");
+          if (r.selected(16)) page.getCOSObject().removeItem(COSName.METADATA);
+        }
+      }
       if (output != null) doc.save(output);
     }
   }

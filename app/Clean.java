@@ -64,7 +64,10 @@ final class Clean {
         if (!r.block(group, x ? "XMP" : group == 4 ? "C2PA" : t, a, p + 8, n)) copy(p, n + 12);
       }
       p += n + 12;
-      if (t.equals("IEND") && data) return;
+      if (t.equals("IEND") && data) {
+        if (p < a.length && !r.block(16, "PNG · extra", a, p, a.length - p)) copy(p, a.length - p);
+        return;
+      }
     }
     throw new IOException();
   }
@@ -146,7 +149,17 @@ final class Clean {
       int m = u(p++);
       if (m == 217 && data) {
         copy(s, p - s);
-        if (p < a.length) throw new IOException("Motion / Multi Picture JPEG");
+        if (p < a.length) {
+          String tail =
+              new String(
+                  a,
+                  p,
+                  Math.min(a.length - p, 1048576),
+                  java.nio.charset.StandardCharsets.ISO_8859_1);
+          if (tail.contains("ftyp") || tail.contains("\u00ff\u00d8") || a.length - p > 1048576)
+            throw new IOException("Motion / Multi Picture JPEG");
+          if (!r.block(16, "JPEG · extra", a, p, a.length - p)) copy(p, a.length - p);
+        }
         return;
       }
       if (p > a.length - 2) throw new IOException();

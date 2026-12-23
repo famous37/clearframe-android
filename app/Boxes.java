@@ -101,6 +101,17 @@ final class Boxes {
           r.tags.add("MP4 · date");
           if (r.selected(1)) zero(b + 4, bytes);
         }
+      } else if ((t.equals("free") || t.equals("skip")) && e > b) {
+        byte[] bytes = sample(b, e - b);
+        String s = new String(bytes, StandardCharsets.ISO_8859_1).toLowerCase(Locale.ROOT);
+        if (s.contains("xmp")
+            || s.contains("c2pa")
+            || s.contains("jumb")
+            || s.contains("openai")
+            || s.contains("trainedalgorithmicmedia")) {
+          r.block(16, "MP4 · " + t, bytes, 0, bytes.length);
+          if (r.selected(16)) zero(b, e - b);
+        }
       } else if (t.equals("uuid")
           || t.equals("XMP_")
           || (!heic && (t.equals("udta") || t.equals("meta")))) {
@@ -110,7 +121,9 @@ final class Boxes {
             t.equals("uuid")
                 ? (prefix.startsWith("\u00d8\u00fe\u00c3\u00d6")
                     ? 4
-                    : prefix.contains("xmpmeta") ? 2 : 0)
+                    : prefix.contains("xmpmeta")
+                        ? 2
+                        : prefix.contains("c2pa") || prefix.contains("jumb") ? 4 : 0)
                 : t.equals("XMP_") ? 2 : 8;
         if (group != 0
             && r.block(

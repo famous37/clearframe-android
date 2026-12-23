@@ -16,6 +16,7 @@ import java.util.*;
 public class Main extends Activity {
   boolean uk = Locale.getDefault().getLanguage().equals("uk"), busy, dark;
   SharedPreferences prefs;
+  boolean deep;
   int bg, card, ink, soft, accent;
   LinearLayout root, reports;
   ScrollView scroll;
@@ -80,6 +81,7 @@ public class Main extends Activity {
   }
 
   int mask() {
+    if (deep) return 31;
     int m = 0;
     for (int i = 0; i < 4; i++) if (checks[i].isChecked()) m |= 1 << i;
     return m;
@@ -90,14 +92,17 @@ public class Main extends Activity {
     com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(getApplicationContext());
     prefs = getSharedPreferences("settings", 0);
     dark = prefs.getBoolean("night", (getResources().getConfiguration().uiMode & 48) == 32);
-    bg = dark ? 0xff0f191c : 0xfff0f5f5;
+    bg = dark ? 0xff0f191c : 0xfff2f6f5;
     card = dark ? 0xff1b2b30 : Color.WHITE;
     ink = dark ? 0xffedf9fa : 0xff102f34;
     soft = dark ? 0xffb6cacf : 0xff466168;
     accent = dark ? 0xff8debc8 : 0xff076455;
     scroll = new ScrollView(this);
     scroll.setBackgroundColor(bg);
-    scroll.setOnApplyWindowInsetsListener(
+    LinearLayout shell = new LinearLayout(this);
+    shell.setOrientation(1);
+    shell.setBackgroundColor(bg);
+    shell.setOnApplyWindowInsetsListener(
         (v, i) -> {
           v.setPadding(
               i.getSystemWindowInsetLeft(),
@@ -111,22 +116,52 @@ public class Main extends Activity {
     getWindow().setNavigationBarColor(bg);
     root = new LinearLayout(this);
     root.setOrientation(1);
-    root.setPadding(d(19), d(18), d(19), d(35));
+    root.setPadding(d(16), d(0), d(16), d(28));
     scroll.addView(root);
-    setContentView(scroll);
-    line(root, "ClearFrame", 31, ink);
-    line(root, t("Локальна обробка  ·  1.1.0", "On-device processing  ·  1.1.0"), 14, accent);
+    uk = prefs.getBoolean("uk", uk);
+    deep = prefs.getBoolean("deep", prefs.getInt("mask", 15) == 15);
+    LinearLayout header = new LinearLayout(this);
+    header.setGravity(16);
+    header.setPadding(d(16), d(8), d(12), d(4));
+    shell.addView(header, -1, -2);
+    ImageView logo = new ImageView(this);
+    logo.setImageResource(getApplicationInfo().icon);
+    logo.setClipToOutline(true);
+    logo.setBackground(rounded(card));
+    header.addView(logo, d(34), d(34));
+    TextView brand = line(header, "  ClearFrame", 20, ink);
+    brand.setSingleLine();
+    brand.setAutoSizeTextTypeUniformWithConfiguration(12, 20, 1, 2);
+    brand.setLayoutParams(new LinearLayout.LayoutParams(0, d(46), 1));
+    brand.setGravity(16);
+    TextView lang = chip(header, uk ? "UA / EN" : "EN / UA", 80);
+    lang.setContentDescription(t("Перемкнути на англійську", "Switch to Ukrainian"));
+    lang.setOnClickListener(
+        v -> {
+          if (!busy) {
+            prefs.edit().putBoolean("uk", !uk).apply();
+            recreate();
+          }
+        });
+    TextView info = chip(header, "ⓘ", 44);
+    info.setTextSize(23);
+    info.setContentDescription(t("Про застосунок", "About ClearFrame"));
+    info.setOnClickListener(v -> about());
+    shell.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+    setContentView(shell);
     LinearLayout top = panel();
-    status = line(top, t("Метадані файлів", "File metadata"), 21, ink);
-    line(top, "JPEG   PNG   WebP   HEIC   PDF   MP4", 14, soft);
-    line(
-        top,
-        t(
-            "JPEG, PNG і WebP до 32 МБ. Motion Photo та MPF пропускаються.",
-            "JPEG, PNG and WebP up to 32 MB. Motion Photo and MPF are skipped."),
-        13,
-        soft);
-    pick = button(top, t("Вибрати файли", "Choose files"), true);
+    top.setPadding(d(19), d(16), d(19), d(18));
+    GradientDrawable hero =
+        new GradientDrawable(
+            GradientDrawable.Orientation.TL_BR, new int[] {0xff103c40, 0xff07574f, 0xff08735b});
+    hero.setCornerRadius(d(24));
+    top.setBackground(hero);
+    line(top, t("●   НА ПРИСТРОЇ", "●   ON DEVICE"), 12, 0xffa7f2ce).setLetterSpacing(.09f);
+    status = line(top, t("Очищення метаданих", "Clean metadata"), 23, Color.WHITE);
+    line(top, "JPEG  ·  PNG  ·  WebP  ·  HEIC  ·  PDF  ·  MP4", 13, 0xffd6ede8);
+    pick = button(top, t("＋   Вибрати файли", "＋   Choose files"), true);
+    pick.setBackground(rounded(0xffabf6d2));
+    pick.setTextColor(0xff103c40);
     pick.setOnClickListener(
         v -> {
           Intent i =
@@ -155,9 +190,31 @@ public class Main extends Activity {
     share.setOnClickListener(v -> send());
     reports = new LinearLayout(this);
     reports.setOrientation(1);
-    top.addView(reports);
+    clean.setBackground(rounded(Color.WHITE));
+    clean.setTextColor(0xff07574f);
+    share.setBackground(rounded(0xffabf6d2));
+    share.setTextColor(0xff103c40);
+    root.addView(reports, -1, -2);
+    reports.setPadding(d(12), 0, d(12), 0);
     LinearLayout opts = panel();
-    line(opts, t("Що видалити", "Remove"), 19, ink);
+    line(opts, t("Режим очищення", "Cleaning mode"), 18, ink);
+    LinearLayout bar = new LinearLayout(this);
+    bar.setBackground(rounded(bg));
+    bar.setPadding(d(4), d(4), d(4), d(4));
+    opts.addView(bar, -1, -2);
+    TextView strong = chip(bar, t("Поглиблений", "Deep"), 0),
+        custom = chip(bar, t("Вибірковий", "Custom"), 0);
+    TextView note =
+        line(
+            opts,
+            t(
+                "Видалити всі відомі групи метаданих і перевірити копію на згадки про ШІ.",
+                "Remove all recognized metadata groups and check the copy for AI references."),
+            14,
+            soft);
+    LinearLayout fields = new LinearLayout(this);
+    fields.setOrientation(1);
+    opts.addView(fields, -1, -2);
     String[] labels = {
       t("EXIF, GPS і дати MP4", "EXIF, GPS and MP4 dates"),
       "XMP",
@@ -171,35 +228,56 @@ public class Main extends Activity {
       c.setTextSize(16);
       c.setMinHeight(d(48));
       c.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));
-      opts.addView(c, -1, -2);
+      fields.addView(c, -1, -2);
       c.setChecked((prefs.getInt("mask", 15) & 1 << j) != 0);
       c.setOnCheckedChangeListener(
           (v, on) -> {
-            prefs.edit().putInt("mask", mask()).apply();
+            prefs.edit().putInt("mask", mask() & 15).apply();
             clean.setEnabled(mask() != 0 && !busy);
           });
     }
-    line(
-        opts,
-        t(
-            "Геодані можуть бути в кількох блоках. C2PA засвідчує походження файлу. Згадки про ШІ в"
-                + " метаданих не доводять генерації.",
-            "Location can appear in several blocks. C2PA describes provenance. AI references alone"
-                + " do not establish generation."),
-        14,
-        soft);
+    Runnable render =
+        () -> {
+          strong.setBackground(rounded(deep ? accent : bg));
+          strong.setTextColor(deep ? bg : ink);
+          custom.setBackground(rounded(!deep ? accent : bg));
+          custom.setTextColor(!deep ? bg : ink);
+          strong.setSelected(deep);
+          custom.setSelected(!deep);
+          fields.setVisibility(deep ? 8 : 0);
+          note.setVisibility(deep ? 0 : 8);
+          clean.setEnabled(mask() != 0 && !busy);
+        };
+    strong.setOnClickListener(
+        v -> {
+          if (!busy) {
+            deep = true;
+            prefs.edit().putBoolean("deep", true).apply();
+            render.run();
+          }
+        });
+    custom.setOnClickListener(
+        v -> {
+          if (!busy) {
+            deep = false;
+            prefs.edit().putBoolean("deep", false).apply();
+            render.run();
+          }
+        });
+    render.run();
     LinearLayout settings = panel();
     auto = toggle(settings, t("Швидке очищення", "Quick clean"), prefs.getBoolean("auto", false));
     auto.setOnCheckedChangeListener((v, b) -> prefs.edit().putBoolean("auto", b).apply());
     line(
         settings,
         t(
-            "Через «Поділитися → ClearFrame» одразу зберегти копії й показати вибір одержувача."
-                + " Надсилання підтверджуєте ви.",
-            "Share to ClearFrame to save copies and open the share sheet. You choose the"
-                + " recipient."),
-        14,
+            "Після «Поділитися → ClearFrame» відразу підготувати копії до надсилання.",
+            "Share to ClearFrame to prepare copies for sending immediately."),
+        13,
         soft);
+    View rule = new View(this);
+    rule.setBackgroundColor(bg);
+    settings.addView(rule, -1, d(1));
     Switch night = toggle(settings, t("Темна тема", "Dark theme"), dark);
     night.setOnCheckedChangeListener(
         (v, b) -> {
@@ -210,27 +288,11 @@ public class Main extends Activity {
           prefs.edit().putBoolean("night", b).apply();
           recreate();
         });
-    line(
-        settings,
-        t(
-            "Ориґінали не змінюються. Перевірте поворот фото, написи й обличчя. Для PDF очищаються"
-                + " лише властивості документа та XMP.",
-            "Originals stay intact. Check rotation, visible text and faces. PDF cleaning covers"
-                + " document properties and catalog XMP only."),
-        14,
-        soft);
-    button(root, t("Оновлення на GitHub ↗", "Updates on GitHub ↗"), false)
-        .setOnClickListener(
-            v -> {
-              try {
-                startActivity(
-                    new Intent(
-                        Intent.ACTION_VIEW,
-                        Uri.parse("https://github.com/famous37/clearframe-android/releases")));
-              } catch (Exception e) {
-                toast("GitHub · famous37/clearframe-android");
-              }
-            });
+    TextView foot = line(root, t("Оновлення на GitHub  ↗", "Updates on GitHub  ↗"), 14, accent);
+    foot.setGravity(17);
+    foot.setMinHeight(d(52));
+    foot.setOnClickListener(
+        v -> open("https://github.com/famous37/clearframe-android/releases/latest"));
     if (state == null
         && (Intent.ACTION_SEND.equals(getIntent().getAction())
             || Intent.ACTION_SEND_MULTIPLE.equals(getIntent().getAction())))
@@ -244,6 +306,66 @@ public class Main extends Activity {
     }
   }
 
+  TextView chip(LinearLayout row, String label, int width) {
+    TextView x = line(row, label, 14, accent);
+    x.setGravity(17);
+    x.setTypeface(Typeface.DEFAULT_BOLD);
+    x.setClickable(true);
+    x.setFocusable(true);
+    x.setBackground(rounded(card));
+    LinearLayout.LayoutParams lp =
+        new LinearLayout.LayoutParams(d(width), d(44), width == 0 ? 1 : 0);
+    if (width > 0) lp.leftMargin = d(5);
+    x.setLayoutParams(lp);
+    return x;
+  }
+
+  void open(String url) {
+    try {
+      startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+    } catch (Exception missing) {
+      toast(url);
+    }
+  }
+
+  void about() {
+    new AlertDialog.Builder(
+            this,
+            dark
+                ? android.R.style.Theme_Material_Dialog_Alert
+                : android.R.style.Theme_Material_Light_Dialog_Alert)
+        .setTitle("ClearFrame  1.2.0")
+        .setMessage(
+            t(
+                "Розробник — д-р Василь Шлемко\n"
+                    + "Хірург-ортопед і травматолог\n\n"
+                    + "Перед публікацією перевірте, що файл повідомляє про його автора, місце"
+                    + " зйомки й редактор. ClearFrame очищає копії на пристрої. Ориґінали"
+                    + " залишаються без змін.\n\n"
+                    + "Виберіть файли й режим. Поглиблений режим прибирає доступні EXIF, GPS, XMP,"
+                    + " C2PA та інші службові записи. У вибірковому позначте потрібні групи."
+                    + " Порівняйте звіти й поділіться копіями.\n\n"
+                    + "JPEG, PNG і WebP до 32 МБ. Motion Photo, MPF, підписані й зашифровані PDF"
+                    + " пропускаються. Видимі написи й водяні знаки можуть залишитися. C2PA саме по"
+                    + " собі не доводить використання ШІ.",
+                "Developer — Dr. Vasyl Shlemko, MD, MMed\n"
+                    + "Orthopaedic & Trauma Surgeon\n\n"
+                    + "Check what a file reveals about its author, location and editing tools"
+                    + " before sharing. ClearFrame cleans copies on your device and keeps originals"
+                    + " intact.\n\n"
+                    + "Choose files and a mode. Deep removes supported EXIF, GPS, XMP, C2PA and"
+                    + " other metadata. Custom lets you select groups. Compare the reports and"
+                    + " share your copies.\n\n"
+                    + "JPEG, PNG and WebP up to 32 MB. Motion Photos, MPF, signed and encrypted"
+                    + " PDFs are skipped. Visible text and watermarks may remain. C2PA alone does"
+                    + " not indicate AI generation."))
+        .setPositiveButton(t("Закрити", "Close"), null)
+        .setNeutralButton(
+            t("Вебверсія", "Web app"),
+            (v, w) -> open("https://famous37.github.io/clearframe-android/"))
+        .show();
+  }
+
   Switch toggle(LinearLayout p, String title, boolean value) {
     Switch s = new Switch(this);
     s.setText(title);
@@ -252,7 +374,10 @@ public class Main extends Activity {
     s.setMinHeight(d(52));
     s.setChecked(value);
     s.setThumbTintList(android.content.res.ColorStateList.valueOf(accent));
-    s.setTrackTintList(android.content.res.ColorStateList.valueOf(soft));
+    s.setTrackTintList(
+        new android.content.res.ColorStateList(
+            new int[][] {{android.R.attr.state_checked}, {}}, new int[] {accent, 0xff869998}));
+    s.setThumbTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
     p.addView(s, -1, -2);
     return s;
   }
@@ -326,6 +451,7 @@ public class Main extends Activity {
     if (save && flags == 0) return;
     busy = true;
     pick.setEnabled(false);
+    pick.setVisibility(8);
     clean.setVisibility(8);
     share.setVisibility(8);
     saved.clear();
@@ -389,7 +515,17 @@ public class Main extends Activity {
                   if (f != null) f.delete();
                   if (tmp != null) tmp.delete();
                 }
-                final String title = name, details = msg;
+                final String title = name,
+                    details =
+                        uk
+                            ? msg.replace("AI ·", "ШІ ·")
+                                .replace("Orientation", "Орієнтація")
+                                .replace("DateTimeOriginal", "Дата знімка")
+                                .replace("Software", "Програма")
+                                .replace("Model", "Модель")
+                                .replace("Make", "Виробник")
+                                .replace("MP4 · date", "MP4 · дата")
+                            : msg;
                 runOnUiThread(
                     () -> {
                       line(reports, title, 16, ink).setTypeface(Typeface.DEFAULT_BOLD);
@@ -401,6 +537,8 @@ public class Main extends Activity {
                     if (isDestroyed()) return;
                     busy = false;
                     pick.setEnabled(true);
+                    pick.setVisibility(0);
+                    pick.setText(t("＋  Інші файли", "＋  Choose again"));
                     for (CheckBox c : checks) c.setEnabled(true);
                     status.setText(
                         save
